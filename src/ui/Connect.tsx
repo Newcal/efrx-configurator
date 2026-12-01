@@ -5,6 +5,7 @@ import { setDemoMode } from '../gnss/corrections';
 import { WebSerialTransport, webSerialSupported } from '../link/transport';
 import { IconInfo, IconPlug, IconWarn } from './icons';
 import marks from '../assets/marks.webp';
+import { BugButton } from './BugReport';
 
 const BAUDS = [115200, 57600, 921600, 460800, 230400, 38400];
 
@@ -88,7 +89,7 @@ export function Connect({ offlineReady, installPrompt }: { offlineReady: boolean
       <footer>
         <span class="row"><span class={`dot ${offlineReady ? 'ok' : ''}`} />{offlineReady ? 'Works offline' : 'Online'}</span>
         {installPrompt && <button class="btn small outline" type="button" onClick={installPrompt}>Install app</button>}
-        <span class="mono">v{__APP_VERSION__}</span>
+        <span class="row" style={{ gap: '8px' }}><BugButton /><span class="mono">v{__APP_VERSION__}</span></span>
       </footer>
     </div>
   );

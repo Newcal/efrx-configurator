@@ -355,3 +355,10 @@ input.out-of-range { border-color: var(--yellow); }
 .update-body { font-size: 13px; color: var(--text-2); margin-top: 2px; line-height: 1.45; }
 @keyframes toast-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .update-toast { animation: none; } }
+
+/* Bug reporter */
+.bug-btn { position: relative; padding: 0 10px; }
+.bug-btn svg { width: 18px; height: 18px; }
+.bug-count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #ff5c5c; color: #fff; font: 700 10px/18px var(--mono); text-align: center; }
+.bug-modal { max-width: 620px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.bug-modal textarea { width: 100%; resize: vertical; font: inherit; }

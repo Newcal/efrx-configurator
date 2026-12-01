@@ -559,6 +559,9 @@ export class Vehicle {
   }
 
   private onAccelCalPos(pos: number): void {
+    // ArduPilot repeats the final SUCCESS/FAILED command several times: only the first one counts,
+    // otherwise the result dialog comes back after the user closed it
+    if ((pos === 16777215 || pos === 16777216) && !this.accelCal.value.active) return;
     if (pos === 16777215) this.accelCal.value = { active: false, position: null, message: 'Calibration successful' };
     else if (pos === 16777216) this.accelCal.value = { active: false, position: null, message: 'Calibration failed, try again' };
     else this.accelCal.value = { active: true, position: pos, message: `Place the vehicle ${ACCELCAL_POS[pos] ?? pos}` };

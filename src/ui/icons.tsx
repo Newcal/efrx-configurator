@@ -26,3 +26,4 @@ export const IconFrame = (p: P) => base([<path d="M7 7l10 10M17 7L7 17" />, <cir
 export const IconBattery = (p: P) => base([<rect x="3" y="7" width="16" height="10" rx="2" />, <path d="M21 10.5v3M7 10v4M10.5 10v4" />], p);
 export const IconRtk = (p: P) => base([<path d="M12 21v-6" />, <circle cx="12" cy="12" r="3" />, <path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4M3.5 3.5a12 12 0 0 0 0 17M20.5 3.5a12 12 0 0 1 0 17" />], p);
 export const IconChip = (p: P) => base([<rect x="6" y="6" width="12" height="12" rx="2" />, <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />, <path d="M10 12l2-2 2 2M12 10v5" />], p);
+export const IconBug = (p: P) => base([<rect x="7" y="8" width="10" height="12" rx="5" />, <path d="M9 8V6a3 3 0 016 0v2M3 13h4M17 13h4M4 7l3 2M20 7l-3 2M4 19l3-2M20 19l-3-2M12 12v6" />], p);

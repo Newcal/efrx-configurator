@@ -36,6 +36,10 @@ for (let pos = 1; pos <= 6; pos++) {
 }
 for (let i = 0; i < 30 && v.accelCal.value.active; i++) await sleep(100);
 check(!v.accelCal.value.active && /successful/.test(v.accelCal.value.message), `accel cal 6 positions (${v.accelCal.value.message})`);
+// User presses Done; the repeated SUCCESS from the FC must not bring the dialog back
+v.accelCal.value = { active: false, position: null, message: '' };
+await sleep(1600);
+check(v.accelCal.value.message === '', `accel cal result dialog stays closed after Done (${JSON.stringify(v.accelCal.value.message)})`);
 
 await v.startMagCal();
 for (let i = 0; i < 60 && !v.magCal.value.finished; i++) await sleep(250);

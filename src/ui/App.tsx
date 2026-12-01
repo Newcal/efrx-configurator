@@ -23,6 +23,7 @@ import { Logs } from './tabs/Logs';
 import { Missions } from './tabs/Missions';
 import { Firmware, FirmwareStandalone, firmwareBusy } from './tabs/Firmware';
 import { FirmwareNotice } from './FirmwareNotice';
+import { BugButton } from './BugReport';
 import { corr, stopCorrections } from '../gnss/corrections';
 import { loadParamMeta } from '../vehicle/paramMeta';
 import fish from '../assets/fish.webp';
@@ -109,6 +110,7 @@ export function App({ offlineReady, installPrompt }: { offlineReady: boolean; in
             </a>
           )}
           <div class="chip square mono">{v.linkLabel.value}</div>
+          <BugButton />
           <ConfirmButton class="btn danger" label="Disconnect" ask="Discard unsaved changes?" yes="Disconnect" skip={!Object.keys(edits.value).length} onConfirm={disconnect} />
         </div>
         <SaveBar />

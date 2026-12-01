@@ -296,7 +296,8 @@ export class DemoTransport implements Transport {
           setTimeout(() => {
             if (this.accelStep > 6) {
               this.accelStep = 0;
-              this.emit('COMMAND_LONG', { command: MAV_CMD.ACCELCAL_VEHICLE_POS, param1: 16777215, target_system: 255, target_component: 190 });
+              // ArduPilot sends the result several times
+              for (let k = 0; k < 4; k++) setTimeout(() => this.emit('COMMAND_LONG', { command: MAV_CMD.ACCELCAL_VEHICLE_POS, param1: 16777215, target_system: 255, target_component: 190 }), k * 400);
               this.text(6, 'Calibration successful');
             } else {
               this.emit('COMMAND_LONG', { command: MAV_CMD.ACCELCAL_VEHICLE_POS, param1: this.accelStep, target_system: 255, target_component: 190 });
