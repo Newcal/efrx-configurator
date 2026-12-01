@@ -25,6 +25,8 @@ function serviceWorker(): Plugin {
         .replace('__CACHE__', `efrx-${version}-${Date.now().toString(36)}`)
         .replace('__FILES__', JSON.stringify(['./', ...files.filter(f => f !== './index.html'), './index.html']));
       writeFileSync(join(dist, 'sw.js'), src);
+      // Read by the update prompt to name the new version; not precached
+      writeFileSync(join(dist, 'version.json'), JSON.stringify({ version, built: new Date().toISOString() }));
     },
   };
 }

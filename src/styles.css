@@ -342,3 +342,16 @@ input.out-of-range { border-color: var(--yellow); }
 .fw-log { margin: 0; max-height: 220px; overflow: auto; padding: 10px 12px; border-radius: 8px; background: #08090c; border: 1px solid var(--line); font: 11.5px/1.5 var(--mono); color: var(--text-2); white-space: pre-wrap; }
 .standalone { max-width: 1280px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 16px; }
 .subhead { margin: 6px 0 0; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
+/* Update prompt */
+.update-toast {
+  position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(48px + env(safe-area-inset-bottom, 0px)); z-index: 30;
+  display: flex; gap: 12px; width: min(380px, calc(100vw - 32px)); padding: 14px 16px; border-radius: 12px;
+  background: var(--card); border: 1px solid var(--accent-line); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  animation: toast-in 0.25s ease-out;
+}
+.update-dot { flex: none; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.update-title { font-weight: 700; font-size: 14px; color: var(--text); }
+.update-body { font-size: 13px; color: var(--text-2); margin-top: 2px; line-height: 1.45; }
+@keyframes toast-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .update-toast { animation: none; } }

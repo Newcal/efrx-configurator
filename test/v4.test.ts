@@ -5,6 +5,7 @@ import { Bootloader, flashFirmware } from '../src/firmware/bootloader';
 import type { FlashProgress } from '../src/firmware/bootloader';
 import { SimBootloader } from '../src/firmware/simBootloader';
 import { loadParamMeta, paramInfo } from '../src/vehicle/paramMeta';
+import { compareVersions } from '../src/firmware/mirror';
 
 const fails: string[] = [];
 const check = (ok: boolean, what: string) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fails.push(what); };
@@ -61,6 +62,8 @@ check(boardNames(1063)[0] === 'CubeOrangePlus' && boardNames(140)[0] === 'CubeOr
 check(firmwareUrl('Copter', 'stable', 'CubeOrangePlus') === 'https://firmware.ardupilot.org/Copter/stable/CubeOrangePlus/arducopter.apj', 'copter URL');
 check(firmwareUrl('Heli', 'beta', 'CubeOrange') === 'https://firmware.ardupilot.org/Copter/beta/CubeOrange-heli/arducopter-heli.apj', 'heli URL');
 check(firmwareUrl('Plane', 'latest', 'MatekH743') === 'https://firmware.ardupilot.org/Plane/latest/MatekH743/arduplane.apj', 'plane URL');
+
+check(compareVersions('V4.6.0', '4.7.3') < 0 && compareVersions('V4.7.3', '4.7.3') === 0 && compareVersions('V4.10.0', '4.9.9') > 0 && compareVersions('V4.6.2-dev', '4.6.1') > 0, 'firmware version compare');
 
 await loadParamMeta();
 const esc = paramInfo('ESC_CALIBRATION', 'copter');

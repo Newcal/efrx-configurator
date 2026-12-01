@@ -21,7 +21,7 @@ installs as an app and works offline.
 | **Logs** (v0.3) | List, download (with gap fill), erase onboard DataFlash logs; open a local .BIN; plot up to 8 fields with presets, per instance series, MSG/ERR list, MagFit check, save .BIN |
 | **Missions** (v0.3) | Satellite or OSM map, click to add and drag waypoints, command editor with labelled params, read/write/clear over the MAVLink mission protocol, distance and time estimate, .waypoints (QGC WPL 110) open and save |
 | Parameters | Search names and descriptions, edit, load .param (Mission Planner or QGC format) as staged diff, save file, refresh. **v0.4**: units, range and description for every parameter (from ArduPilot's param docs, bundled for offline use), dropdowns for enum values, bitmask checkboxes, out of range and reboot flags |
-| **Firmware** (v0.4) | Flash an .apj over USB through the ArduPilot bootloader: download from firmware.ardupilot.org for the detected board (Copter, Heli, Plane, Rover, Sub; stable, beta, latest) or open a local file, board id check, erase, write, CRC verify, reboot. Also reachable from the connect screen for boards with no firmware |
+| **Firmware** (v0.4, mirror v0.5) | Flash an .apj over USB through the ArduPilot bootloader: download from firmware.ardupilot.org for the detected board (Copter, Heli, Plane, Rover, Sub; stable, beta, latest) or open a local file, board id check, erase, write, CRC verify, reboot. Also reachable from the connect screen for boards with no firmware |
 
 Edits are staged across tabs and written with **Save to FC**; each write waits for the PARAM_VALUE echo.
 Parameters that need a reboot (SERIAL, FRAME, GPS type, battery pins and similar) prompt for one.
@@ -50,6 +50,11 @@ It listens on localhost only. Chrome may ask once to allow local network access 
 
 **Base on USB**: plug a base receiver or a correction radio into the laptop and choose its port. RTCM is
 picked out of the stream; NMEA or UBX on the same port is ignored. No bridge needed.
+
+## Updates
+
+- **App updates:** when a new version is deployed, a prompt says "Update available" with the new version number. Update now reloads into it (it disconnects the vehicle first). Later keeps the current session; the app checks again every 15 min and when it comes back to the foreground.
+- **Vehicle firmware:** on connect, if the FC runs older firmware than the latest stable in the mirror, a dialog offers to open the Firmware tab, like QGroundControl's notice. "Don't remind me" skips that version.
 
 ## Develop
 
@@ -105,5 +110,5 @@ test/          protocol, codec, RTCM, NTRIP and DataFlash tests, fake caster
 
 - MagFit fitting itself (the log check is in).
 - Firmware: DFU flashing of boards with no ArduPilot bootloader (use STM32CubeProgrammer or Mission Planner once), and bootloader updates.
-- If firmware.ardupilot.org refuses a direct browser download, the tab links the .apj to save and open manually.
+- firmware.ardupilot.org refuses downloads started by other websites, so the Pages workflow mirrors the boards listed in `firmware.json` into `/fw/` on every deploy and weekly. Boards not listed fall back to a link to save the .apj and open it manually. Add EFR's boards to `firmware.json` to make them one click.
 - Map tiles are cached as you view them (network first); there is no bulk area download.

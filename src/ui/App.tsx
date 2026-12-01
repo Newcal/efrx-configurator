@@ -22,6 +22,7 @@ import { Tuning, stopLivePid } from './tabs/Tuning';
 import { Logs } from './tabs/Logs';
 import { Missions } from './tabs/Missions';
 import { Firmware, FirmwareStandalone, firmwareBusy } from './tabs/Firmware';
+import { FirmwareNotice } from './FirmwareNotice';
 import { corr, stopCorrections } from '../gnss/corrections';
 import { loadParamMeta } from '../vehicle/paramMeta';
 import fish from '../assets/fish.webp';
@@ -112,6 +113,7 @@ export function App({ offlineReady, installPrompt }: { offlineReady: boolean; in
         </div>
         <SaveBar />
       </header>
+      {tab !== 'firmware' && <FirmwareNotice go={go} />}
 
       <div class="body">
         <nav class="nav" aria-label="Configurator tabs">

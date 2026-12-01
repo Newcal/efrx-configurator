@@ -7,7 +7,13 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'server.arcgisonline.com'];
 let tilePuts = 0;
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // No skipWaiting here: the new version waits until the user presses Update in the app (or every window closes),
+  // so a running session never mixes old code with new files.
+  event.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
+});
+
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
@@ -53,13 +59,11 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
-    // Network first so updates land, cached shell when offline
-    event.respondWith(fetch(req).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put('./index.html', copy));
-      return res;
-    }).catch(() => caches.match('./index.html', { ignoreVary: true, ignoreSearch: true })));
+    // The page shell belongs to this service worker version; new versions arrive through the update prompt
+    event.respondWith(caches.match('./index.html', { ignoreVary: true, ignoreSearch: true }).then(hit => hit || fetch(req)));
     return;
   }
+  // Mirrored firmware and the version file always come from the network
+  if (url.pathname.includes('/fw/') || url.pathname.endsWith('/version.json')) return;
   event.respondWith(caches.match(req, { ignoreVary: true }).then(hit => hit || fetch(req)));
 });

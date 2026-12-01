@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { vehicle } from '../../vehicle/vehicle';
 import { MAV_CMD } from '../../mavlink/enums';
 import { WebSerialTransport, webSerialSupported } from '../../link/transport';
@@ -9,6 +9,7 @@ import type { Apj, FwRelease, FwVehicle } from '../../firmware/apj';
 import { Bootloader, BootloaderError, checkBoard, flashFirmware } from '../../firmware/bootloader';
 import type { BoardInfo, FlashProgress } from '../../firmware/bootloader';
 import { SimBootloader } from '../../firmware/simBootloader';
+import { compareVersions, latestStable, loadMirror, mirror, mirrored } from '../../firmware/mirror';
 import { ConfirmButton, downloadText } from '../edits';
 import { IconChip, IconDownload, IconInfo, IconUpload, IconWarn } from '../icons';
 
@@ -37,12 +38,12 @@ function addLog(line: string): void {
   log.value = [...log.value.slice(-60), `${new Date().toLocaleTimeString()}  ${line}`];
 }
 
-function detectedBoardId(): number {
+export function detectedBoardId(): number {
   const bv = vehicle.boardVersion.value;
   return bv ? bv >>> 16 : knownBoard.value;
 }
 
-function defaultVehicle(): FwVehicle {
+export function defaultVehicle(): FwVehicle {
   switch (vehicle.family.value) {
     case 'plane': return 'Plane';
     case 'rover': return 'Rover';
@@ -63,10 +64,19 @@ async function loadFromText(text: string, name: string): Promise<void> {
   }
 }
 
-async function loadOnline(url: string): Promise<void> {
+async function loadOnline(url: string, mirrorPath?: string): Promise<void> {
   loadingFw.value = true;
   loadError.value = null;
   try {
+    // The EFRX mirror on this site first: firmware.ardupilot.org refuses downloads started by other websites
+    if (mirrorPath) {
+      const m = await fetch(`./fw/${mirrorPath}`, { cache: 'no-cache' }).catch(() => null);
+      if (m?.ok) {
+        await loadFromText(await m.text(), `EFRX mirror: ${mirrorPath.split('/').slice(-2).join('/')}`);
+        loadingFw.value = false;
+        return;
+      }
+    }
     const res = await fetch(url, { cache: 'no-cache' });
     if (!res.ok) throw new Error(res.status === 404 ? 'No build of this vehicle and release for that board on firmware.ardupilot.org.' : `firmware.ardupilot.org answered ${res.status}.`);
     await loadFromText(await res.text(), url.split('/').slice(-2).join('/'));
@@ -74,7 +84,7 @@ async function loadOnline(url: string): Promise<void> {
     const msg = (e as Error).message;
     loadError.value = {
       text: /fetch|network|cors|load failed/i.test(msg)
-        ? 'The download was blocked (offline, or the server refused a direct browser download). Open the link below to save the .apj, then use Open .apj.'
+        ? 'This build is not in the EFRX mirror and firmware.ardupilot.org refuses direct browser downloads. Open the link below to save the .apj, then use Open .apj. To mirror this board, add it to firmware.json in the repo.'
         : msg,
       url,
     };
@@ -146,6 +156,11 @@ function Source() {
   const fileRef = useRef<HTMLInputElement>(null);
   const target = (names.length ? board : manual).trim();
   const url = target ? firmwareUrl(vt, rel, target) : '';
+  useEffect(() => { void loadMirror(); }, []);
+  const entry = target ? mirrored(vt, rel, target) : undefined;
+  const latest = latestStable(vt, id || undefined);
+  const onFc = vehicle.version.value;
+  const behind = !!(latest && onFc && compareVersions(onFc, latest.version) < 0);
 
   return (
     <section class="panel" style={{ gap: '14px' }}>
@@ -183,8 +198,8 @@ function Source() {
       </div>
       {rel !== 'stable' && <div class="alert"><IconWarn /><span>{rel === 'beta' ? 'Beta builds are for testing. Fly them with care.' : 'Latest is the untested development build. Bench test only.'}</span></div>}
       <div class="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
-        <button class="btn primary" type="button" disabled={!url || loadingFw.value || phase.value === 'flashing'} onClick={() => void loadOnline(url)}>
-          <IconDownload />{loadingFw.value ? 'Downloading' : 'Download from ArduPilot'}
+        <button class="btn primary" type="button" disabled={!url || loadingFw.value || phase.value === 'flashing'} onClick={() => void loadOnline(url, entry?.path)}>
+          <IconDownload />{loadingFw.value ? 'Downloading' : entry ? `Download ${vt} ${entry.version || rel}` : 'Download from ArduPilot'}
         </button>
         <button class="btn" type="button" disabled={phase.value === 'flashing'} onClick={() => fileRef.current?.click()}><IconUpload />Open .apj</button>
         <input ref={fileRef} type="file" accept=".apj,application/json" hidden onChange={e => {
@@ -193,7 +208,19 @@ function Source() {
           (e.target as HTMLInputElement).value = '';
         }} />
       </div>
-      {url && <div class="mono muted" style={{ fontSize: '11px', overflowWrap: 'anywhere' }}>{url}</div>}
+      {entry ? (
+        <div class="muted" style={{ fontSize: '12px' }}>
+          From the EFRX mirror of firmware.ardupilot.org: {entry.versionFull || entry.version}{entry.git ? `, git ${entry.git}` : ''}, {(entry.size / 1024).toFixed(0)} kB file. Mirror refreshed {new Date(mirror.value!.generated).toLocaleDateString()}.
+        </div>
+      ) : url ? (
+        <div class="mono muted" style={{ fontSize: '11px', overflowWrap: 'anywhere' }}>{url}{mirror.value ? ' (not mirrored, direct download may be refused)' : ''}</div>
+      ) : null}
+      {onFc && latest && (
+        <div class={`alert ${behind ? '' : 'info'}`}>
+          {behind ? <IconWarn /> : <IconInfo />}
+          <span>{behind ? `The FC runs ${onFc}, latest stable ${vt === 'Heli' ? 'Copter' : vt} is V${latest.version}.` : `The FC runs ${onFc}, which is the latest stable (V${latest.version}).`}</span>
+        </div>
+      )}
       {loadError.value && (
         <div class="alert bad"><IconWarn /><span>{loadError.value.text}{loadError.value.url && <> <a href={loadError.value.url} target="_blank" rel="noreferrer">Open the .apj link</a></>}</span></div>
       )}

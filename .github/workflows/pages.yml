@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    # Weekly refresh of the mirrored ArduPilot firmware (Monday 04:17 Perth)
+    - cron: '17 20 * * 0'
 
 permissions:
   contents: read
@@ -26,6 +29,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Mirror ArduPilot firmware listed in firmware.json
+        run: python3 tools/mirror_firmware.py firmware.json dist/fw
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

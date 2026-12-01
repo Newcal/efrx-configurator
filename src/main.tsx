@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { App } from './ui/App';
 import { vehicle } from './vehicle/vehicle';
 import { edits } from './ui/edits';
+import { UpdateToast, watchForUpdates } from './ui/UpdateToast';
 import './styles.css';
 
 interface BeforeInstallPromptEvent extends Event { prompt: () => Promise<void> }
@@ -25,6 +26,7 @@ function Root() {
       const ready = () => setOfflineReady(true);
       if (reg.active) ready();
       navigator.serviceWorker.ready.then(ready);
+      watchForUpdates(reg);
     }).catch(() => setOfflineReady(false));
     const onPrompt = (e: Event) => { e.preventDefault(); setInstall(e as BeforeInstallPromptEvent); };
     addEventListener('beforeinstallprompt', onPrompt);
@@ -39,7 +41,12 @@ function Root() {
     return () => removeEventListener('beforeunload', warn);
   }, []);
 
-  return <App offlineReady={offlineReady} installPrompt={install ? () => { void install.prompt(); setInstall(null); } : null} />;
+  return (
+    <>
+      <App offlineReady={offlineReady} installPrompt={install ? () => { void install.prompt(); setInstall(null); } : null} />
+      <UpdateToast />
+    </>
+  );
 }
 
 render(<Root />, document.getElementById('app')!);
