@@ -4,6 +4,23 @@ import type { FieldValue } from '../mavlink/types';
 import type { Transport } from './transport';
 import { motorLayout } from '../vehicle/frames';
 import { RtcmReassembler, RtcmFramer } from '../gnss/rtcm';
+import { buildDemoLog } from './demoLog';
+
+/** Home of the demo vehicle: a paddock south of Perth. */
+const HOME: [number, number] = [-32.056, 115.748];
+
+interface MissionWire { seq: number; command: number; frame: number; lat: number; lon: number; alt: number; p1: number; p2?: number; p3?: number; p4?: number }
+const DEMO_KNOWN_CMDS: Record<number, true> = Object.fromEntries([16, 17, 18, 19, 20, 21, 22, 82, 84, 85, 93, 177, 178, 181, 183, 197, 201, 203, 205, 206, 3000].map(c => [c, true]));
+/** [command, frame, lat, lon, alt, param1] */
+const DEMO_MISSION: [number, number, number, number, number, number][] = [
+  [16, 0, HOME[0], HOME[1], 12, 0],
+  [22, 3, 0, 0, 25, 0],
+  [16, 3, -32.0551, 115.7492, 30, 0],
+  [16, 3, -32.0546, 115.7511, 30, 2],
+  [16, 3, -32.0562, 115.7520, 35, 0],
+  [16, 3, -32.0571, 115.7499, 30, 0],
+  [20, 0, 0, 0, 0, 0],
+];
 
 type P = [string, number, number];
 const I8 = 2, I16 = 4, I32 = 6, F = 9;
@@ -59,6 +76,15 @@ const DEMO_PARAMS: P[] = [
   ['ATC_RAT_RLL_P', 0.135, F], ['ATC_RAT_RLL_I', 0.135, F], ['ATC_RAT_RLL_D', 0.0036, F],
   ['ATC_RAT_PIT_P', 0.135, F], ['ATC_RAT_PIT_I', 0.135, F], ['ATC_RAT_PIT_D', 0.0036, F],
   ['ATC_RAT_YAW_P', 0.18, F], ['ATC_RAT_YAW_I', 0.018, F], ['ATC_ANG_RLL_P', 4.5, F], ['ATC_ANG_PIT_P', 4.5, F],
+  ['ATC_RAT_RLL_FF', 0, F], ['ATC_RAT_RLL_IMAX', 0.5, F], ['ATC_RAT_RLL_FLTT', 20, F], ['ATC_RAT_RLL_FLTD', 20, F], ['ATC_RAT_RLL_FLTE', 0, F], ['ATC_RAT_RLL_SMAX', 0, F],
+  ['ATC_RAT_PIT_FF', 0, F], ['ATC_RAT_PIT_IMAX', 0.5, F], ['ATC_RAT_PIT_FLTT', 20, F], ['ATC_RAT_PIT_FLTD', 20, F], ['ATC_RAT_PIT_FLTE', 0, F], ['ATC_RAT_PIT_SMAX', 0, F],
+  ['ATC_RAT_YAW_D', 0, F], ['ATC_RAT_YAW_FF', 0, F], ['ATC_RAT_YAW_IMAX', 0.5, F], ['ATC_RAT_YAW_FLTT', 20, F], ['ATC_RAT_YAW_FLTD', 0, F], ['ATC_RAT_YAW_FLTE', 2.5, F], ['ATC_RAT_YAW_SMAX', 0, F],
+  ['ATC_ANG_YAW_P', 4.5, F], ['ATC_INPUT_TC', 0.15, F], ['ATC_ACCEL_R_MAX', 110000, F], ['ATC_ACCEL_P_MAX', 110000, F], ['ATC_ACCEL_Y_MAX', 27000, F],
+  ['ATC_RATE_R_MAX', 0, F], ['ATC_RATE_P_MAX', 0, F], ['ATC_RATE_Y_MAX', 0, F],
+  ['INS_ACCEL_FILTER', 20, I16], ['INS_HNTCH_MODE', 1, I8], ['INS_HNTCH_REF', 0.32, F], ['INS_HNTCH_BW', 40, F], ['INS_HNTCH_ATT', 40, F],
+  ['INS_HNTCH_HMNCS', 3, I8], ['INS_HNTCH_OPTS', 0, I16], ['INS_HNTC2_ENABLE', 0, I8],
+  ['AUTOTUNE_AXES', 7, I8], ['AUTOTUNE_AGGR', 0.1, F], ['AUTOTUNE_MIN_D', 0.001, F], ['GCS_PID_MASK', 0, I16],
+  ['RC10_OPTION', 0, I16], ['RC11_OPTION', 0, I16], ['RC12_OPTION', 0, I16],
   ['WPNAV_SPEED', 1000, F], ['WPNAV_SPEED_UP', 250, F], ['WPNAV_SPEED_DN', 150, F], ['LOIT_SPEED', 1250, F],
   ['PILOT_SPEED_UP', 250, I16], ['ANGLE_MAX', 3000, I16], ['ARMING_CHECK', 1, I32], ['LOG_BITMASK', 176126, I32],
   ['BRD_SAFETY_DEFLT', 0, I8], ['NTF_LED_BRIGHT', 3, I8], ['TERRAIN_ENABLE', 1, I8],
@@ -98,6 +124,8 @@ export class DemoTransport implements Transport {
     every(200, () => this.rcAndServo());
     every(500, () => this.vibration());
     every(15000, () => this.prearmText());
+    every(333, () => this.position());
+    every(10, () => this.pumpLog());
     setTimeout(() => this.text(6, 'ArduCopter V4.6.2 (a8d29b1c)'), 300);
     setTimeout(() => this.text(6, 'CubeOrange+ 00320024 31335111 37373731'), 350);
     setTimeout(() => this.prearmText(), 2500);
@@ -174,6 +202,36 @@ export class DemoTransport implements Transport {
       case 'GPS_RTCM_DATA':
         this.onRtcm(f);
         break;
+      case 'LOG_REQUEST_LIST':
+        this.logList();
+        break;
+      case 'LOG_REQUEST_DATA':
+        this.logRequest(f);
+        break;
+      case 'LOG_REQUEST_END':
+        this.logStream = null;
+        break;
+      case 'LOG_ERASE':
+        this.logs = [];
+        this.logStream = null;
+        break;
+      case 'MISSION_REQUEST_LIST':
+        if ((f.mission_type ?? 0) === 0) this.emit('MISSION_COUNT', { target_system: 255, target_component: 190, count: this.mission.length, mission_type: 0 });
+        break;
+      case 'MISSION_REQUEST_INT':
+      case 'MISSION_REQUEST':
+        this.sendMissionItem(f.seq);
+        break;
+      case 'MISSION_COUNT':
+        this.missionUploadStart(f.count);
+        break;
+      case 'MISSION_ITEM_INT':
+        this.missionUploadItem(f);
+        break;
+      case 'MISSION_CLEAR_ALL':
+        this.mission = this.mission.slice(0, 1);
+        this.emit('MISSION_ACK', { target_system: 255, target_component: 190, type: 0, mission_type: 0 });
+        break;
     }
   }
 
@@ -184,6 +242,7 @@ export class DemoTransport implements Transport {
     switch (cmd) {
       case MAV_CMD.REQUEST_MESSAGE:
         this.ack(cmd, 0);
+        if (Math.round(f.param1) === 242) this.emit('HOME_POSITION', { latitude: HOME[0] * 1e7, longitude: HOME[1] * 1e7, altitude: 12000, x: 0, y: 0, z: 0, q: [1, 0, 0, 0], approach_x: 0, approach_y: 0, approach_z: 0 });
         if (Math.round(f.param1) === 148) {
           this.emit('AUTOPILOT_VERSION', {
             capabilities: 0xfbefn, flight_sw_version: (4 << 24) | (6 << 16) | (2 << 8) | 255,
@@ -291,6 +350,7 @@ export class DemoTransport implements Transport {
 
   private heartbeat(): void {
     this.emit('HEARTBEAT', { type: 2, autopilot: 3, base_mode: 0x51, custom_mode: this.mode, system_status: 3, mavlink_version: 3 });
+    this.emit('MISSION_CURRENT', { seq: this.mission.length > 1 ? 1 : 0, total: Math.max(0, this.mission.length - 1), mission_state: this.mission.length > 1 ? 2 : 1, mission_mode: 0 });
   }
 
   private t(): number { return (Date.now() - this.t0) / 1000; }
@@ -303,6 +363,146 @@ export class DemoTransport implements Transport {
       yaw: ((271 + 25 * Math.sin(t * 0.15)) * Math.PI) / 180 - 2 * Math.PI,
       rollspeed: 0, pitchspeed: 0, yawspeed: 0,
     });
+    const mask = this.params.get('GCS_PID_MASK')?.value ?? 0;
+    for (let axis = 1; axis <= 4; axis++) {
+      if (!(mask & (1 << (axis - 1)))) continue;
+      // Stick doublets through the rate loop: achieved lags desired with a little overshoot and noise
+      const ph = axis * 0.7;
+      const desired = axis === 4 ? 0.3 * Math.sin(t * 1.1) : (axis === 3 ? 30 : 60) * Math.sin(t * 2.2 + ph) * (Math.sin(t * 0.35 + ph) > 0 ? 1 : 0.15);
+      const lag = axis === 4 ? 0.3 * Math.sin(t * 1.1 - 0.2) : (axis === 3 ? 30 : 60) * 1.06 * Math.sin(t * 2.2 + ph - 0.18) * (Math.sin(t * 0.35 + ph - 0.05) > 0 ? 1 : 0.15);
+      const achieved = lag + (Math.random() - 0.5) * (axis === 4 ? 0.05 : 3);
+      const err = desired - achieved;
+      const kp = axis === 3 ? 0.18 : 0.135;
+      this.emit('PID_TUNING', {
+        axis, desired, achieved, FF: 0, P: err * kp * 0.02, I: 0.02 * Math.sin(t * 0.2 + ph), D: -err * 0.0036 * 0.5, SRate: 0, PDmod: 1,
+      });
+    }
+  }
+
+  private position(): void {
+    const t = this.t();
+    this.emit('GLOBAL_POSITION_INT', {
+      time_boot_ms: Math.round(t * 1000), lat: Math.round(HOME[0] * 1e7), lon: Math.round(HOME[1] * 1e7), alt: 12000, relative_alt: 100,
+      vx: 0, vy: 0, vz: 0, hdg: Math.round((((271 + 25 * Math.sin(t * 0.15)) + 360) % 360) * 100),
+    });
+  }
+
+  // ------------------------------------------------------------ onboard logs
+
+  private logs: { id: number; seconds: number; timeUtc: number; data?: Uint8Array }[] = [
+    { id: 1, seconds: 45, timeUtc: 1795500000 },
+    { id: 2, seconds: 90, timeUtc: 1795586400 },
+    { id: 3, seconds: 70, timeUtc: 1795672800 },
+  ];
+  private logStream: { log: Uint8Array; id: number; ofs: number; end: number; firstPass: boolean } | null = null;
+  private droppedLogs = new Set<number>();
+
+  private logBytes(id: number): Uint8Array | undefined {
+    const l = this.logs.find(x => x.id === id);
+    if (!l) return undefined;
+    if (!l.data) {
+      const params: [string, number][] = [...this.params.entries()].map(([n, p]) => [n, p.value]);
+      l.data = buildDemoLog(l.seconds, id * 7919, params);
+    }
+    return l.data;
+  }
+
+  private logList(): void {
+    if (!this.logs.length) {
+      this.emit('LOG_ENTRY', { id: 0, num_logs: 0, last_log_num: 0, time_utc: 0, size: 0 });
+      return;
+    }
+    const last = this.logs[this.logs.length - 1].id;
+    this.logs.forEach((l, k) => setTimeout(() => {
+      this.emit('LOG_ENTRY', { id: l.id, num_logs: this.logs.length, last_log_num: last, time_utc: l.timeUtc, size: this.logBytes(l.id)!.length });
+    }, k * 20));
+  }
+
+  private logRequest(f: Record<string, any>): void {
+    // ArduPilot ignores a new request while it is still streaming the previous one
+    if (this.logStream) return;
+    const log = this.logBytes(f.id);
+    if (!log) return;
+    const end = Math.min(log.length, f.ofs + Math.min(f.count, 0xffffffff - f.ofs));
+    const firstPass = !this.droppedLogs.has(f.id);
+    this.droppedLogs.add(f.id);
+    this.logStream = { log, id: f.id, ofs: f.ofs, end, firstPass };
+  }
+
+  /** About 90 kB/s, like a USB link with other streams running. Drops a few packets on the first pass. */
+  private pumpLog(): void {
+    const s = this.logStream;
+    if (!s) return;
+    for (let k = 0; k < 10 && s.ofs < s.end; k++) {
+      const count = Math.min(90, s.end - s.ofs);
+      const chunk = Array.from(s.log.subarray(s.ofs, s.ofs + count));
+      while (chunk.length < 90) chunk.push(0);
+      const idx = s.ofs / 90;
+      if (!(s.firstPass && (idx % 157 === 37 || idx % 401 === 3))) this.emit('LOG_DATA', { id: s.id, ofs: s.ofs, count, data: chunk });
+      s.ofs += count;
+    }
+    if (s.ofs >= s.end) this.logStream = null;
+  }
+
+  // ------------------------------------------------------------ mission
+
+  private mission: MissionWire[] = DEMO_MISSION.map(([command, frame, lat, lon, alt, p1], seq) => ({ seq, command, frame, lat, lon, alt, p1 }));
+  private upload: { count: number; items: MissionWire[]; next: number; timer: ReturnType<typeof setTimeout> | null; dropped: boolean } | null = null;
+  private uploadsDone = 0;
+
+  private sendMissionItem(seq: number): void {
+    const it = this.mission[seq];
+    if (!it) {
+      this.emit('MISSION_ACK', { target_system: 255, target_component: 190, type: 13, mission_type: 0 });
+      return;
+    }
+    this.emit('MISSION_ITEM_INT', {
+      target_system: 255, target_component: 190, seq, frame: it.frame, command: it.command, current: seq === 0 ? 1 : 0, autocontinue: 1,
+      param1: it.p1, param2: it.p2 ?? 0, param3: it.p3 ?? 0, param4: it.p4 ?? 0, x: Math.round(it.lat * 1e7), y: Math.round(it.lon * 1e7), z: it.alt, mission_type: 0,
+    });
+  }
+
+  private missionUploadStart(count: number): void {
+    if (this.upload?.timer) clearTimeout(this.upload.timer);
+    if (count > 700) { this.emit('MISSION_ACK', { target_system: 255, target_component: 190, type: 4, mission_type: 0 }); return; }
+    this.upload = { count, items: [], next: 0, timer: null, dropped: this.uploadsDone > 0 };
+    if (count === 0) { this.mission = this.mission.slice(0, 1); this.missionAck(); return; }
+    this.requestNext();
+  }
+
+  private requestNext(): void {
+    const u = this.upload;
+    if (!u) return;
+    this.emit('MISSION_REQUEST_INT', { target_system: 255, target_component: 190, seq: u.next, mission_type: 0 });
+    if (u.timer) clearTimeout(u.timer);
+    // Re-request after a timeout, like ArduPilot does when an item goes missing
+    u.timer = setTimeout(() => this.requestNext(), 600);
+  }
+
+  private missionUploadItem(f: Record<string, any>): void {
+    const u = this.upload;
+    if (!u || f.seq !== u.next) return;
+    // Lose one item on the first upload so the retry path runs
+    if (!u.dropped && f.seq === 2) { u.dropped = true; return; }
+    if (!(f.command in DEMO_KNOWN_CMDS)) {
+      if (u.timer) clearTimeout(u.timer);
+      this.upload = null;
+      this.emit('MISSION_ACK', { target_system: 255, target_component: 190, type: 3, mission_type: 0 });
+      return;
+    }
+    u.items[f.seq] = { seq: f.seq, command: f.command, frame: f.frame, lat: f.x / 1e7, lon: f.y / 1e7, alt: f.z, p1: f.param1, p2: f.param2, p3: f.param3, p4: f.param4 };
+    u.next++;
+    if (u.next < u.count) { this.requestNext(); return; }
+    if (u.timer) clearTimeout(u.timer);
+    // ArduPilot keeps its own home in slot 0
+    this.mission = [this.mission[0], ...u.items.slice(1)];
+    this.missionAck();
+  }
+
+  private missionAck(): void {
+    this.upload = null;
+    this.uploadsDone++;
+    this.emit('MISSION_ACK', { target_system: 255, target_component: 190, type: 0, mission_type: 0 });
   }
 
   /** Pack truth for the battery simulation; the FC's reading depends on VOLT_MULT and AMP_PERVLT. */

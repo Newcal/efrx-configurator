@@ -272,3 +272,45 @@ fieldset.field legend { font-size: 12px; color: #a3abba; padding: 0; margin-bott
 fieldset.field .name { font: 11px var(--mono); color: var(--faint); }
 fieldset.changed { box-shadow: inset 3px 0 0 var(--yellow); padding-left: 10px; }
 .nav-tag.new { background: var(--accent); }
+
+/* uPlot in the EFRX theme */
+.chart { width: 100%; min-width: 0; }
+.chart .uplot { font-family: var(--sans); color: var(--text-2); }
+.chart .u-legend { font: 12px var(--mono); color: var(--text-2); text-align: left; padding-top: 6px; }
+.chart .u-legend .u-marker { border-radius: 2px; }
+.chart .u-legend tr.u-off { opacity: 0.35; }
+.chart .u-select { background: rgba(34, 228, 240, 0.12); }
+.chart .u-cursor-x, .chart .u-cursor-y { border-color: #4a5263 !important; }
+
+/* Map */
+.map { height: 560px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #0e1016; }
+@media (max-width: 760px) { .map { height: 380px; } }
+.leaflet-container { font-family: var(--sans); background: #0e1016; }
+.leaflet-control-attribution { background: rgba(10, 12, 16, 0.8) !important; color: var(--muted) !important; }
+.leaflet-control-attribution a { color: var(--accent) !important; }
+.leaflet-bar a { background: var(--card) !important; color: var(--text) !important; border-color: var(--line-strong) !important; }
+.wp-icon { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #0a0c10; border: 2px solid var(--accent); color: var(--text); font: 700 12px var(--mono); box-shadow: 0 2px 6px rgba(0,0,0,0.6); }
+.wp-icon.sel { background: var(--accent); color: var(--accent-ink); }
+.wp-icon.cmd { border-color: var(--yellow); }
+.wp-icon.home { border-color: var(--green); color: var(--green); }
+.veh-icon svg { filter: drop-shadow(0 1px 3px rgba(0,0,0,0.7)); }
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.list-scroll { max-height: 520px; overflow-y: auto; }
+.typelist { max-height: 460px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.typelist button { display: flex; justify-content: space-between; gap: 8px; text-align: left; padding: 6px 10px; border-radius: 6px; border: 0; background: none; color: var(--text-2); font: 12px var(--mono); cursor: pointer; }
+.typelist button:hover { background: var(--card); color: var(--text); }
+.typelist button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); }
+.fieldchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fieldchips label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-bar); font: 12px var(--mono); color: var(--text-2); cursor: pointer; }
+.fieldchips label:has(input:checked) { border-color: var(--accent-line); color: var(--text); }
+.pid-table input { height: 34px; text-align: right; font-family: var(--mono); }
+.pid-table td, .pid-table th { padding: 5px 6px; }
+.pid-table th { text-align: right; }
+.pid-table th:first-child { text-align: left; }
+.slider-row { display: grid; grid-template-columns: 150px 1fr 56px; gap: 12px; align-items: center; font-size: 13px; }
+.slider-row .val { font-family: var(--mono); text-align: right; }
+@media (max-width: 520px) { .slider-row { grid-template-columns: 1fr 56px; } .slider-row input { grid-column: 1 / -1; grid-row: 2; } }
+tr.sel td { background: var(--accent-soft); }
+tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }

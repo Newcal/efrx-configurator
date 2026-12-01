@@ -17,13 +17,16 @@ installs as an app and works offline.
 | Failsafe | Radio, battery, GCS, EKF, geofence and RTL for Copter (Plane fields where present) |
 | Compass | Device decode from COMPASS_DEV_ID, use/external/orientation, onboard calibration, MagFit log check |
 | **RTK GPS** (v0.2) | GPS1/GPS2 fix, accuracy and RTK baseline; GPS setup (type, auto config, inject target, rate, antenna offsets, constellations); RTCM corrections from an NTRIP caster or a base receiver on USB |
+| **PID Tuning** (v0.3) | Rate PID table (P, I, D, FF, IMAX, filters, SMAX) for Copter, Plane and quadplane Q_A_, gain sliders, gyro/accel filters and both harmonic notches, response limits, AutoTune setup and switch assignment, live PID_TUNING plots (GCS_PID_MASK set on start, restored on stop) |
+| **Logs** (v0.3) | List, download (with gap fill), erase onboard DataFlash logs; open a local .BIN; plot up to 8 fields with presets, per instance series, MSG/ERR list, MagFit check, save .BIN |
+| **Missions** (v0.3) | Satellite or OSM map, click to add and drag waypoints, command editor with labelled params, read/write/clear over the MAVLink mission protocol, distance and time estimate, .waypoints (QGC WPL 110) open and save |
 | Parameters | Search, edit, load .param (Mission Planner or QGC format) as staged diff, save file, refresh |
 
 Edits are staged across tabs and written with **Save to FC**; each write waits for the PARAM_VALUE echo.
 Parameters that need a reboot (SERIAL, FRAME, GPS type, battery pins and similar) prompt for one.
 
 **Demo vehicle**: a simulated ArduCopter 4.6 quad that answers the same protocol (params, streams,
-motor test, accel cal, compass cal, battery, GPS). With the demo vehicle the RTK tab uses a simulated
+motor test, accel cal, compass cal, battery, GPS, PID_TUNING, three onboard logs, a stored mission). With the demo vehicle the RTK tab uses a simulated
 caster, so the whole correction flow (3D fix, then Float, then Fixed) works without hardware.
 
 ## RTK and NTRIP
@@ -89,9 +92,11 @@ test/          protocol, codec, RTCM, NTRIP and DataFlash tests, fake caster
 - GPS and battery parameter options: ArduPilot `AP_GPS` and `AP_BattMonitor` parameter metadata.
 - Battery volts per cell: ArduPilot Methodic Configurator `battery_cell_voltages.py`.
 - GPS_RTCM_DATA fragmentation: QGroundControl `RTCMMAVLinkPacket.cc`.
+- Log download behaviour: ArduPilot `AP_Logger_MAVLinkLogTransfer.cpp`. Mission protocol: `GCS_MAVLink/MissionItemProtocol.cpp`.
+- Map data: OpenStreetMap contributors; imagery Esri World Imagery. Charts: uPlot. Map: Leaflet.
 
 ## Not yet
 
 - MagFit fitting itself (the log check is in).
-- PID tuning, log viewer and missions.
-- Firmware flashing.
+- Firmware flashing and ESC calibration (v0.4).
+- Map tiles are cached as you view them (network first); there is no bulk area download.

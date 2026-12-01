@@ -173,3 +173,15 @@ export function BitmaskField({ name, label, bits }: { name?: string; label: stri
     </fieldset>
   );
 }
+
+/** Save binary data as a file. Not possible in the embedded preview, which blocks downloads. */
+export function downloadBytes(filename: string, data: Uint8Array): boolean {
+  if (__SINGLE__) return false;
+  const blob = new Blob([new Uint8Array(data)], { type: 'application/octet-stream' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return true;
+}

@@ -18,6 +18,9 @@ import { Parameters } from './tabs/Parameters';
 import { Frame } from './tabs/Frame';
 import { Battery } from './tabs/Battery';
 import { Rtk } from './tabs/Rtk';
+import { Tuning, stopLivePid } from './tabs/Tuning';
+import { Logs } from './tabs/Logs';
+import { Missions } from './tabs/Missions';
 import { corr, stopCorrections } from '../gnss/corrections';
 import fish from '../assets/fish.webp';
 import marks from '../assets/marks.webp';
@@ -26,21 +29,18 @@ interface Tab { id: string; label: string; icon: ComponentType<any>; page: Compo
 
 const TABS: Tab[] = [
   { id: 'setup', label: 'Setup', icon: IconSetup, page: Setup },
-  { id: 'frame', label: 'Frame', icon: IconFrame, page: Frame, tag: 'NEW' },
+  { id: 'frame', label: 'Frame', icon: IconFrame, page: Frame },
   { id: 'ports', label: 'Ports', icon: IconPorts, page: Ports },
   { id: 'receiver', label: 'Receiver', icon: IconReceiver, page: Receiver },
   { id: 'motors', label: 'Motors', icon: IconMotors, page: Motors },
-  { id: 'battery', label: 'Battery', icon: IconBattery, page: Battery, tag: 'NEW' },
+  { id: 'battery', label: 'Battery', icon: IconBattery, page: Battery },
   { id: 'failsafe', label: 'Failsafe', icon: IconFailsafe, page: Failsafe },
   { id: 'compass', label: 'Compass', icon: IconCompass, page: Compass, tag: 'MAGFIT' },
   { id: 'rtk', label: 'RTK GPS', icon: IconRtk, page: Rtk, tag: 'NTRIP' },
+  { id: 'tuning', label: 'PID Tuning', icon: IconPid, page: Tuning, tag: 'NEW' },
+  { id: 'logs', label: 'Logs', icon: IconLogs, page: Logs, tag: 'NEW' },
+  { id: 'missions', label: 'Missions', icon: IconMissions, page: Missions, tag: 'NEW' },
   { id: 'parameters', label: 'Parameters', icon: IconParams, page: Parameters },
-];
-
-const LATER = [
-  { label: 'PID Tuning', icon: IconPid },
-  { label: 'Logs', icon: IconLogs },
-  { label: 'Missions', icon: IconMissions },
 ];
 
 function useHashTab(): [string, (id: string) => void] {
@@ -73,6 +73,7 @@ export function App({ offlineReady, installPrompt }: { offlineReady: boolean; in
   const disconnect = () => {
     edits.value = {};
     stopCorrections();
+    stopLivePid();
     void v.disconnect();
   };
 
@@ -111,8 +112,6 @@ export function App({ offlineReady, installPrompt }: { offlineReady: boolean; in
               <t.icon />{t.label}{t.tag && <span class={`nav-tag${t.tag === 'NEW' ? ' new' : ''}`}>{t.tag}</span>}
             </a>
           ))}
-          <div class="nav-head">COMING LATER</div>
-          {LATER.map(t => <button class="nav-item" type="button" disabled><t.icon />{t.label}</button>)}
           <div class="nav-marks"><img src={marks} alt="" /></div>
         </nav>
         <main>

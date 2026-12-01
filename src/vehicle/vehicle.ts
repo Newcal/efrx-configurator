@@ -71,6 +71,10 @@ export class Vehicle {
   readonly gpsRtk = signal<(RtkBaseline | null)[]>([null, null]);
   readonly batteries = signal<Record<number, BatteryState>>({});
   readonly vfr = signal({ alt: 0, groundspeed: 0, throttle: 0, heading: 0, climb: 0 });
+  /** EKF position from GLOBAL_POSITION_INT (null until the first one). */
+  readonly position = signal<{ lat: number; lon: number; relAlt: number; heading: number } | null>(null);
+  readonly home = signal<{ lat: number; lon: number; alt: number } | null>(null);
+  readonly missionSeq = signal(-1);
   readonly rc = signal({ channels: [] as number[], count: 0, rssi: 255 });
   readonly servo = signal([] as number[]);
   readonly vibe = signal({ x: 0, y: 0, z: 0, clip: [0, 0, 0] });
@@ -154,6 +158,9 @@ export class Vehicle {
     this.transport = null;
     this.connected.value = false;
     this.lastHeartbeat.value = 0;
+    this.position.value = null;
+    this.home.value = null;
+    this.missionSeq.value = -1;
     if (t) await t.close();
   }
 
@@ -169,7 +176,7 @@ export class Vehicle {
     this.send('HEARTBEAT', { type: MAV_TYPE_GCS, autopilot: 8, base_mode: 0, custom_mode: 0, system_status: 4, mavlink_version: 3 });
   }
 
-  private target() {
+  target() {
     return { target_system: this.sysid.value, target_component: this.compid.value };
   }
 
@@ -344,8 +351,21 @@ export class Vehicle {
     for (const msg of this.parser.push(chunk)) this.handle(msg);
   }
 
+  private listeners = new Set<(msg: MavMessage) => void>();
+
+  /** Subscribe to every message from the connected vehicle. Returns the unsubscribe function. */
+  onMessage(fn: (msg: MavMessage) => void): () => void {
+    this.listeners.add(fn);
+    return () => { this.listeners.delete(fn); };
+  }
+
   private handle(msg: MavMessage): void {
     const f = msg.fields as Record<string, any>;
+    if (this.listeners.size && (!this.sysid.value || msg.sysid === this.sysid.value)) {
+      for (const l of this.listeners) {
+        try { l(msg); } catch (err) { console.error(err); }
+      }
+    }
 
     if (msg.name === 'HEARTBEAT') {
       if (f.autopilot !== MAV_AUTOPILOT_ARDUPILOTMEGA || f.type === MAV_TYPE_GCS) return;
@@ -399,6 +419,15 @@ export class Vehicle {
       }
       case 'BATTERY_STATUS':
         this.onBatteryStatus(f);
+        break;
+      case 'GLOBAL_POSITION_INT':
+        if (f.lat || f.lon) this.position.value = { lat: f.lat / 1e7, lon: f.lon / 1e7, relAlt: f.relative_alt / 1000, heading: f.hdg === 65535 ? this.vfr.value.heading : f.hdg / 100 };
+        break;
+      case 'HOME_POSITION':
+        this.home.value = { lat: f.latitude / 1e7, lon: f.longitude / 1e7, alt: f.altitude / 1000 };
+        break;
+      case 'MISSION_CURRENT':
+        if (f.seq !== this.missionSeq.value) this.missionSeq.value = f.seq;
         break;
       case 'VFR_HUD':
         this.vfr.value = { alt: f.alt, groundspeed: f.groundspeed, throttle: f.throttle, heading: f.heading, climb: f.climb };
@@ -512,6 +541,7 @@ export class Vehicle {
       this.send('REQUEST_DATA_STREAM', { ...this.target(), req_stream_id: stream, req_message_rate: rate, start_stop: 1 });
     }
     void this.command(MAV_CMD.REQUEST_MESSAGE, [148]);
+    void this.command(MAV_CMD.REQUEST_MESSAGE, [242]);
     this.requestParams();
   }
 
