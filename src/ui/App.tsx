@@ -1,0 +1,136 @@
+import { useEffect, useState } from 'preact/hooks';
+import type { ComponentType } from 'preact';
+import { vehicle } from '../vehicle/vehicle';
+import { GPS_FIX } from '../mavlink/enums';
+import { Connect } from './Connect';
+import { ConfirmButton, SaveBar, edits } from './edits';
+import {
+  IconBattery, IconCompass, IconFailsafe, IconFrame, IconLogs, IconMissions, IconMotors, IconParams, IconPid, IconPorts, IconReceiver,
+  IconRtk, IconSetup,
+} from './icons';
+import { Setup } from './tabs/Setup';
+import { Ports } from './tabs/Ports';
+import { Receiver } from './tabs/Receiver';
+import { Motors } from './tabs/Motors';
+import { Failsafe } from './tabs/Failsafe';
+import { Compass } from './tabs/Compass';
+import { Parameters } from './tabs/Parameters';
+import { Frame } from './tabs/Frame';
+import { Battery } from './tabs/Battery';
+import { Rtk } from './tabs/Rtk';
+import { corr, stopCorrections } from '../gnss/corrections';
+import fish from '../assets/fish.webp';
+import marks from '../assets/marks.webp';
+
+interface Tab { id: string; label: string; icon: ComponentType<any>; page: ComponentType; tag?: string }
+
+const TABS: Tab[] = [
+  { id: 'setup', label: 'Setup', icon: IconSetup, page: Setup },
+  { id: 'frame', label: 'Frame', icon: IconFrame, page: Frame, tag: 'NEW' },
+  { id: 'ports', label: 'Ports', icon: IconPorts, page: Ports },
+  { id: 'receiver', label: 'Receiver', icon: IconReceiver, page: Receiver },
+  { id: 'motors', label: 'Motors', icon: IconMotors, page: Motors },
+  { id: 'battery', label: 'Battery', icon: IconBattery, page: Battery, tag: 'NEW' },
+  { id: 'failsafe', label: 'Failsafe', icon: IconFailsafe, page: Failsafe },
+  { id: 'compass', label: 'Compass', icon: IconCompass, page: Compass, tag: 'MAGFIT' },
+  { id: 'rtk', label: 'RTK GPS', icon: IconRtk, page: Rtk, tag: 'NTRIP' },
+  { id: 'parameters', label: 'Parameters', icon: IconParams, page: Parameters },
+];
+
+const LATER = [
+  { label: 'PID Tuning', icon: IconPid },
+  { label: 'Logs', icon: IconLogs },
+  { label: 'Missions', icon: IconMissions },
+];
+
+function useHashTab(): [string, (id: string) => void] {
+  const read = () => {
+    const id = location.hash.replace('#', '');
+    return TABS.some(t => t.id === id) ? id : 'setup';
+  };
+  const [tab, setTab] = useState(read);
+  useEffect(() => {
+    const on = () => setTab(read());
+    addEventListener('hashchange', on);
+    return () => removeEventListener('hashchange', on);
+  }, []);
+  return [tab, (id: string) => { location.hash = id; setTab(id); }];
+}
+
+export function App({ offlineReady, installPrompt }: { offlineReady: boolean; installPrompt: (() => void) | null }) {
+  const [tab, go] = useHashTab();
+
+  if (!vehicle.connected.value) return <Connect offlineReady={offlineReady} installPrompt={installPrompt} />;
+
+  const page = TABS.find(t => t.id === tab)!;
+  const Page = page.page;
+  const v = vehicle;
+  const gps = v.gps.value;
+  const sys = v.sys.value;
+  const gpsClass = gps.fix >= 6 ? 'ok' : gps.fix >= 3 ? 'info' : 'warn';
+  const stats = v.rxStats.value;
+
+  const disconnect = () => {
+    edits.value = {};
+    stopCorrections();
+    void v.disconnect();
+  };
+
+  return (
+    <>
+      <header class="topbar">
+        <div class="brand">
+          <img src={fish} alt="Elk Fish Robotics" />
+          <div>
+            <div class="title">EFRX <span>CONFIGURATOR</span></div>
+            <div class="sub">Elk Fish Robotics, powered by EFRX</div>
+          </div>
+        </div>
+        <div class="chips">
+          <div class="chip" style={{ fontWeight: 600 }}>
+            <span class={`dot ${!v.linkOk.value ? 'bad' : v.armed.value ? 'bad' : 'ok'}`} />
+            {!v.linkOk.value ? 'NO LINK' : v.armed.value ? 'ARMED' : 'DISARMED'}
+          </div>
+          <div class="chip"><span class={`dot ${gpsClass}`} />{GPS_FIX[gps.fix] ?? 'GPS'} <span class="mono muted">{gps.sats} sats</span></div>
+          <div class="chip"><span class={`dot ${sys.voltage > 0 ? 'ok' : ''}`} /><span class="mono">{sys.voltage.toFixed(1)} V</span>{sys.remaining >= 0 && <span class="mono muted">{sys.remaining}%</span>}</div>
+          {corr.value.state !== 'idle' && (
+            <a class="chip" href="#rtk" style={{ textDecoration: 'none' }}>
+              <span class={`dot ${corr.value.state === 'streaming' ? 'ok' : corr.value.state === 'error' ? 'bad' : 'warn'}`} />RTCM
+            </a>
+          )}
+          <div class="chip square mono">{v.linkLabel.value}</div>
+          <ConfirmButton class="btn danger" label="Disconnect" ask="Discard unsaved changes?" yes="Disconnect" skip={!Object.keys(edits.value).length} onConfirm={disconnect} />
+        </div>
+      </header>
+
+      <div class="body">
+        <nav class="nav" aria-label="Configurator tabs">
+          {TABS.map(t => (
+            <a class="nav-item" href={`#${t.id}`} aria-current={t.id === tab ? 'page' : undefined} onClick={e => { e.preventDefault(); go(t.id); }}>
+              <span class="rgb" aria-hidden="true"><i style={{ background: 'var(--accent)' }} /><i style={{ background: 'var(--magenta)' }} /><i style={{ background: 'var(--yellow)' }} /></span>
+              <t.icon />{t.label}{t.tag && <span class={`nav-tag${t.tag === 'NEW' ? ' new' : ''}`}>{t.tag}</span>}
+            </a>
+          ))}
+          <div class="nav-head">COMING LATER</div>
+          {LATER.map(t => <button class="nav-item" type="button" disabled><t.icon />{t.label}</button>)}
+          <div class="nav-marks"><img src={marks} alt="" /></div>
+        </nav>
+        <main>
+          {!v.paramsLoaded.value && (
+            <div class="panel" style={{ gap: '10px' }}>
+              <div class="panel-head"><h2>Loading parameters</h2><span class="mono muted">{v.params.value.size} / {v.paramCount.value || '?'}</span></div>
+              <div class="bar"><span style={{ width: `${Math.round(v.paramProgress.value * 100)}%` }} /></div>
+            </div>
+          )}
+          <Page />
+        </main>
+      </div>
+
+      <SaveBar />
+      <footer class="status">
+        <span>MAVLink · SYSID {v.sysid.value || '?'} · rx {stats.frames} · lost {stats.lost}{stats.crcErrors ? ` · crc ${stats.crcErrors}` : ''}</span>
+        <span>EFRX Configurator {__APP_VERSION__}{offlineReady ? ' · offline ready' : ''}</span>
+      </footer>
+    </>
+  );
+}

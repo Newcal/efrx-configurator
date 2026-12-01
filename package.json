@@ -1,0 +1,32 @@
+{
+  "name": "efrx-configurator",
+  "version": "0.2.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "tsx test/vehicle.test.ts && tsx test/dataflash.test.ts && tsx test/rtcm.test.ts && tsx test/rtk.test.ts",
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "build:preview": "vite build --mode single",
+    "gen:mavlink": "python3 tools/gen_mavlink.py src/mavlink/defs.ts",
+    "test:codec": "python3 test/gen_vectors.py /tmp/vectors.json && tsx test/codec.test.ts /tmp/vectors.json /tmp/ts_encoded.hex && python3 test/check_ts_encoded.py /tmp/vectors.json /tmp/ts_encoded.hex",
+    "gen:frames": "python3 tools/gen_frames.py ../ardupilot/libraries/AP_Motors src/vehicle/frames.gen.ts",
+    "test:ntrip": "bash test/run_ntrip.sh"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@preact/signals": "^2.11.4",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/w3c-web-serial": "^1.0.9",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "type": "module"
+}

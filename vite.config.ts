@@ -1,0 +1,45 @@
+import { defineConfig, type Plugin } from 'vite';
+import preact from '@preact/preset-vite';
+import { viteSingleFile } from 'vite-plugin-singlefile';
+import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const version: string = pkg.version;
+
+/** Writes dist/sw.js with every built file precached, so the installed app works offline from first launch. */
+function serviceWorker(): Plugin {
+  return {
+    name: 'efrx-sw',
+    apply: 'build',
+    closeBundle() {
+      const dist = 'dist';
+      const files: string[] = [];
+      const walk = (dir: string) => readdirSync(dir).forEach(f => {
+        const p = join(dir, f);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (!p.endsWith('sw.js')) files.push('./' + relative(dist, p).split('\\').join('/'));
+      });
+      walk(dist);
+      const src = readFileSync('src/sw.template.js', 'utf8')
+        .replace('__CACHE__', `efrx-${version}-${Date.now().toString(36)}`)
+        .replace('__FILES__', JSON.stringify(['./', ...files.filter(f => f !== './index.html'), './index.html']));
+      writeFileSync(join(dist, 'sw.js'), src);
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  const single = mode === 'single';
+  return {
+    base: './',
+    define: { __APP_VERSION__: JSON.stringify(version), __SINGLE__: JSON.stringify(single) },
+    publicDir: single ? false : 'public',
+    plugins: [preact(), ...(single ? [viteSingleFile()] : [serviceWorker()])],
+    build: {
+      outDir: single ? 'dist-single' : 'dist',
+      assetsInlineLimit: single ? 100_000_000 : 4096,
+      target: 'es2022',
+    },
+  };
+});

@@ -1,0 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { checkMagFitLog, parseDataFlash } from '../src/vehicle/dataflash';
+let fails = 0;
+const check = (ok: boolean, what: string) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fails++; };
+const GOOD = process.argv[2] ?? 'test/fixtures/good.bin';
+const NOYAW = process.argv[3] ?? 'test/fixtures/noyaw.bin';
+const load = (p: string) => { const b = readFileSync(p); return parseDataFlash(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), ['ATT', 'CTUN', 'MAG', 'BAT']); };
+const good = load(GOOD);
+check(good.messages.ATT.length === 3000 && good.messages.MAG.length === 6000, `all rows decoded across corruption (ATT ${good.messages.ATT.length}, MAG ${good.messages.MAG.length})`);
+check(Math.abs(good.durationS - 299.9) < 0.01, `duration ${good.durationS}`);
+const g = checkMagFitLog(good);
+check(g.issues.length === 0 && g.yawSectors === 12 && g.compasses.length === 2, `good log passes (${JSON.stringify(g)})`);
+const bad = checkMagFitLog(load(NOYAW));
+check(bad.yawSectors < 9 && bad.issues.some(i => /Yaw covers/.test(i)), `no-yaw log flagged (${bad.yawSectors} sectors)`);
+process.exit(fails ? 1 : 0);
