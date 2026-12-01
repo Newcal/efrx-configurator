@@ -40,6 +40,7 @@ export default defineConfig(({ mode }) => {
       outDir: single ? 'dist-single' : 'dist',
       assetsInlineLimit: single ? 100_000_000 : 4096,
       target: 'es2022',
+      chunkSizeWarningLimit: 1200,
     },
   };
 });

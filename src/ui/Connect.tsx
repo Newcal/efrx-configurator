@@ -65,6 +65,10 @@ export function Connect({ offlineReady, installPrompt }: { offlineReady: boolean
           <span class="muted" style={{ fontSize: '12px' }}>No flight controller handy?</span>
           <button class="btn outline small" type="button" disabled={busy} onClick={() => open(async () => new DemoTransport())}>Try the demo vehicle</button>
         </div>
+        <div class="row" style={{ justifyContent: 'space-between' }}>
+          <span class="muted" style={{ fontSize: '12px' }}>New board, or stuck in the bootloader?</span>
+          <a class="btn outline small" href="#firmware" style={{ textDecoration: 'none' }}>Flash firmware</a>
+        </div>
       </section>
 
       {known.length > 0 && (

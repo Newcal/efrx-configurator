@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { formatParamValue, vehicle } from '../../vehicle/vehicle';
+import type { Param } from '../../vehicle/vehicle';
+import { loadParamMeta, metaSource, paramInfo, paramMeta } from '../../vehicle/paramMeta';
+import type { ParamInfo } from '../../vehicle/paramMeta';
 import { downloadText, edits, isChanged, saveVerb, stage, valueOf } from '../edits';
 import { IconDownload, IconUpload } from '../icons';
 
@@ -19,16 +22,98 @@ export function parseParamFile(text: string): Record<string, number> {
   return out;
 }
 
+function fmtNum(n: number): string {
+  return Number.isInteger(n) ? String(n) : String(+n.toPrecision(6));
+}
+
+function ValueCell({ p, info }: { p: Param; info: ParamInfo | null }) {
+  const v = valueOf(p.name)!;
+  const out = info?.range && (v < info.range[0] || v > info.range[1]);
+  if (info?.values && !info.bitmask) {
+    const known = info.values.some(([k]) => k === v);
+    return (
+      <select aria-label={p.name} value={String(v)} onChange={e => stage(p.name, Number((e.target as HTMLSelectElement).value))} style={{ height: '32px' }}>
+        {!known && <option value={String(v)}>{formatParamValue(v, p.type)} (not listed)</option>}
+        {info.values.map(([k, label]) => <option value={String(k)}>{k}: {label}</option>)}
+      </select>
+    );
+  }
+  return (
+    <input type="number" aria-label={p.name} step={info?.increment ?? (p.type === 9 ? 'any' : 1)}
+      class={out ? 'out-of-range' : ''} title={out ? `Outside the documented range ${info!.range![0]} to ${info!.range![1]}` : undefined}
+      value={formatParamValue(v, p.type)}
+      onChange={e => { const n = Number((e.target as HTMLInputElement).value); if (!Number.isNaN(n)) stage(p.name, n); }}
+      style={{ height: '32px' }} />
+  );
+}
+
+function Bits({ p, info }: { p: Param; info: ParamInfo }) {
+  const v = Math.round(valueOf(p.name) ?? 0);
+  const set = info.bitmask!.filter(([b]) => v & (2 ** b));
+  return (
+    <details class="bits">
+      <summary>{set.length ? set.map(([, l]) => l).join(', ') : 'None set'}</summary>
+      <div class="bits-grid">
+        {info.bitmask!.map(([bit, label]) => {
+          const mask = 2 ** bit;
+          return (
+            <label>
+              <input type="checkbox" checked={(v & mask) !== 0} onChange={e => stage(p.name, (e.target as HTMLInputElement).checked ? v | mask : v & ~mask)} />
+              <span class="mono muted">{bit}</span> {label}
+            </label>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
+function Description({ p, info }: { p: Param; info: ParamInfo | null }) {
+  if (!info) return <span class="muted">{paramMeta.value ? 'No description in ArduPilot for this parameter.' : ''}</span>;
+  return (
+    <div class="pdesc">
+      <div class="pdesc-title">
+        {info.display}
+        {info.reboot && <span class="ptag">reboot</span>}
+        {info.readOnly && <span class="ptag">read only</span>}
+      </div>
+      <div>{info.description}</div>
+      {info.bitmask && <Bits p={p} info={info} />}
+    </div>
+  );
+}
+
 export function Parameters() {
   const [query, setQuery] = useState('');
   const [onlyChanged, setOnlyChanged] = useState(false);
+  const [inText, setInText] = useState(true);
   const [note, setNote] = useState('');
   const params = vehicle.params.value;
   const pending = edits.value;
+  const family = vehicle.family.value;
+  const meta = paramMeta.value;
+
+  useEffect(() => { void loadParamMeta(); }, []);
 
   const all = useMemo(() => [...params.values()].sort((a, b) => a.name.localeCompare(b.name)), [params]);
   const q = query.trim().toUpperCase();
-  const filtered = all.filter(p => (!q || p.name.includes(q)) && (!onlyChanged || p.name in pending));
+  const filtered = useMemo(() => {
+    const list = all.filter(p => !onlyChanged || p.name in pending);
+    if (!q) return list;
+    const byName = list.filter(p => p.name.includes(q));
+    if (!inText || !meta) return byName;
+    // Then matches in the display name or description, as Mission Planner's search does
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const named = new Set(byName.map(p => p.name));
+    const byText = list.filter(p => {
+      if (named.has(p.name)) return false;
+      const i = paramInfo(p.name, family);
+      if (!i) return false;
+      const hay = `${i.display} ${i.description}`.toLowerCase();
+      return words.every(w => hay.includes(w));
+    });
+    return [...byName, ...byText];
+  }, [all, q, onlyChanged, pending, inText, meta, family]);
   const shown = filtered.slice(0, LIMIT);
 
   const loadFile = async (f: File) => {
@@ -62,35 +147,42 @@ export function Parameters() {
       </div>
       {note && <div class="alert info"><span>{note}</span></div>}
       <section class="panel">
-        <div class="row" style={{ gap: '14px' }}>
-          <input type="search" placeholder="Search, e.g. BATT_ or COMPASS_OFS" aria-label="Search parameters" value={query}
+        <div class="row" style={{ gap: '14px', flexWrap: 'wrap' }}>
+          <input type="search" placeholder="Search name or description, e.g. BATT_ or failsafe" aria-label="Search parameters" value={query}
             onInput={e => setQuery((e.target as HTMLInputElement).value)} style={{ flex: '1 1 260px', maxWidth: '480px' }} />
+          <label class="row" style={{ gap: '8px', fontSize: '13px', color: 'var(--text-2)' }}>
+            <input type="checkbox" checked={inText} onChange={e => setInText((e.target as HTMLInputElement).checked)} />Search descriptions
+          </label>
           <label class="row" style={{ gap: '8px', fontSize: '13px', color: 'var(--text-2)' }}>
             <input type="checkbox" checked={onlyChanged} onChange={e => setOnlyChanged((e.target as HTMLInputElement).checked)} />Only unsaved changes
           </label>
           <span class="muted mono" style={{ fontSize: '12px' }}>{filtered.length} match{filtered.length === 1 ? '' : 'es'}</span>
         </div>
         <div class="table-wrap">
-          <table>
-            <thead><tr><th>Name</th><th style={{ width: '200px' }}>Value</th><th>On FC</th></tr></thead>
+          <table class="ptable">
+            <thead><tr><th>Name</th><th style={{ width: '220px' }}>Value</th><th>Units</th><th>Range</th><th>Description</th></tr></thead>
             <tbody>
-              {shown.map(p => (
-                <tr class={isChanged(p.name) ? 'changed' : ''}>
-                  <td class="mono">{p.name}</td>
-                  <td>
-                    <input type="number" aria-label={p.name} step={p.type === 9 ? 'any' : 1}
-                      value={formatParamValue(valueOf(p.name)!, p.type)}
-                      onChange={e => { const n = Number((e.target as HTMLInputElement).value); if (!Number.isNaN(n)) stage(p.name, n); }}
-                      style={{ height: '32px' }} />
-                  </td>
-                  <td class="mono muted">{isChanged(p.name) ? formatParamValue(p.value, p.type) : ''}</td>
-                </tr>
-              ))}
+              {shown.map(p => {
+                const info = paramInfo(p.name, family);
+                return (
+                  <tr class={isChanged(p.name) ? 'changed' : ''}>
+                    <td class="mono pname">{p.name}</td>
+                    <td>
+                      <ValueCell p={p} info={info} />
+                      {isChanged(p.name) && <div class="mono muted" style={{ fontSize: '11px', marginTop: '4px' }}>on FC: {formatParamValue(p.value, p.type)}</div>}
+                    </td>
+                    <td class="mono muted">{info?.units ?? ''}</td>
+                    <td class="mono muted">{info?.range ? `${fmtNum(info.range[0])} to ${fmtNum(info.range[1])}` : ''}</td>
+                    <td><Description p={p} info={info} /></td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
         {filtered.length > LIMIT && <p>Showing the first {LIMIT}. Refine the search to see the rest.</p>}
         {!params.size && <div class="empty">Waiting for parameters</div>}
+        {meta && <p class="muted" style={{ fontSize: '12px' }}>Descriptions from {metaSource()}. A few may differ on older firmware.</p>}
       </section>
     </>
   );

@@ -62,7 +62,7 @@ const DEMO_PARAMS: P[] = [
   ['COMPASS_DIA2_X', 1, F], ['COMPASS_DIA2_Y', 1, F], ['COMPASS_DIA2_Z', 1, F],
   ['COMPASS_MOT_X', 0, F], ['COMPASS_MOT_Y', 0, F], ['COMPASS_MOT_Z', 0, F], ['COMPASS_MOTCT', 0, I8],
   ['COMPASS_LEARN', 0, I8], ['COMPASS_AUTODEC', 1, I8],
-  ['MOT_PWM_TYPE', 6, I8], ['MOT_SPIN_ARM', 0.08, F], ['MOT_SPIN_MIN', 0.12, F], ['MOT_SPIN_MAX', 0.95, F],
+  ['MOT_PWM_TYPE', 6, I8], ['MOT_PWM_MIN', 1000, I16], ['MOT_PWM_MAX', 2000, I16], ['ESC_CALIBRATION', 0, I8], ['MOT_SPIN_ARM', 0.08, F], ['MOT_SPIN_MIN', 0.12, F], ['MOT_SPIN_MAX', 0.95, F],
   ['MOT_THST_EXPO', 0.65, F], ['MOT_THST_HOVER', 0.32, F], ['MOT_BAT_VOLT_MAX', 25.2, F], ['MOT_BAT_VOLT_MIN', 19.8, F],
   ['SERVO1_FUNCTION', 33, I16], ['SERVO2_FUNCTION', 34, I16], ['SERVO3_FUNCTION', 35, I16], ['SERVO4_FUNCTION', 36, I16],
   ['SERVO5_FUNCTION', 0, I16], ['SERVO6_FUNCTION', 0, I16], ['SERVO9_FUNCTION', 0, I16],
@@ -246,7 +246,7 @@ export class DemoTransport implements Transport {
         if (Math.round(f.param1) === 148) {
           this.emit('AUTOPILOT_VERSION', {
             capabilities: 0xfbefn, flight_sw_version: (4 << 24) | (6 << 16) | (2 << 8) | 255,
-            board_version: 0x8c0000, vendor_id: 0x2dae, product_id: 0x1058,
+            board_version: 1063 * 65536, vendor_id: 0x2dae, product_id: 0x1058,
           });
         }
         break;

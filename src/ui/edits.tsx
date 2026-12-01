@@ -1,6 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import { vehicle, formatParamValue } from '../vehicle/vehicle';
+import { paramInfo } from '../vehicle/paramMeta';
 
 /** Parameter changes staged in the UI until the user presses Save. Shared by every tab. */
 export const edits = signal<Record<string, number>>({});
@@ -38,7 +39,7 @@ export function SaveBar() {
     const next: Record<string, number> = {};
     for (const n of failed) next[n] = changes[n];
     edits.value = next;
-    if (Object.keys(changes).some(n => !failed.includes(n) && REBOOT_PARAMS.test(n))) rebootNeeded.value = true;
+    if (Object.keys(changes).some(n => !failed.includes(n) && (REBOOT_PARAMS.test(n) || paramInfo(n, vehicle.family.value)?.reboot))) rebootNeeded.value = true;
     if (failed.length) setError(`Not confirmed by the FC: ${failed.join(', ')}`);
     setBusy(false);
   };
@@ -85,7 +86,7 @@ export function ParamField({ name, label, options, unit, step, scale = 1, help }
   const id = `pf-${name}`;
   const known = options && v in options;
   return (
-    <label class={`field${isChanged(name) ? ' changed' : ''}`} for={id}>
+    <label class={`field${isChanged(name) ? ' changed' : ''}`} for={id} title={paramInfo(name, vehicle.family.value)?.description}>
       <span>{label}{unit ? ` (${unit})` : ''}</span>
       {options ? (
         <select id={id} value={String(v)} onChange={e => stage(name, Number((e.target as HTMLSelectElement).value))}>

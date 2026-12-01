@@ -12,7 +12,7 @@ installs as an app and works offline.
 | **Frame** (v0.2) | Frame class and type picker for Copter (FRAME_) and quadplane (Q_FRAME_), diagrams for all 43 ArduPilot matrix layouts, motor output check with one click SERVOn_FUNCTION assignment |
 | Ports | SERIALn protocol, baud and options |
 | Receiver | Live RC channels and RSSI, flight mode slots with live highlight, RCMAP |
-| Motors | Frame diagram with click to spin, motor test by test order, live outputs, MOT_ settings |
+| Motors | Frame diagram with click to spin, motor test by test order, live outputs, MOT_ settings, **ESC calibration** (v0.4): Copter auto calibration (ESC_CALIBRATION=3), DShot detection, quadplane Q_ESC_CAL, Plane throttle passthrough with restore |
 | **Battery** (v0.2) | Live BATTERY_STATUS (cells when reported), monitor setup for BATT to BATT9, voltage and current calibration from multimeter readings, chemistry and cell count threshold presets |
 | Failsafe | Radio, battery, GCS, EKF, geofence and RTL for Copter (Plane fields where present) |
 | Compass | Device decode from COMPASS_DEV_ID, use/external/orientation, onboard calibration, MagFit log check |
@@ -20,7 +20,8 @@ installs as an app and works offline.
 | **PID Tuning** (v0.3) | Rate PID table (P, I, D, FF, IMAX, filters, SMAX) for Copter, Plane and quadplane Q_A_, gain sliders, gyro/accel filters and both harmonic notches, response limits, AutoTune setup and switch assignment, live PID_TUNING plots (GCS_PID_MASK set on start, restored on stop) |
 | **Logs** (v0.3) | List, download (with gap fill), erase onboard DataFlash logs; open a local .BIN; plot up to 8 fields with presets, per instance series, MSG/ERR list, MagFit check, save .BIN |
 | **Missions** (v0.3) | Satellite or OSM map, click to add and drag waypoints, command editor with labelled params, read/write/clear over the MAVLink mission protocol, distance and time estimate, .waypoints (QGC WPL 110) open and save |
-| Parameters | Search, edit, load .param (Mission Planner or QGC format) as staged diff, save file, refresh |
+| Parameters | Search names and descriptions, edit, load .param (Mission Planner or QGC format) as staged diff, save file, refresh. **v0.4**: units, range and description for every parameter (from ArduPilot's param docs, bundled for offline use), dropdowns for enum values, bitmask checkboxes, out of range and reboot flags |
+| **Firmware** (v0.4) | Flash an .apj over USB through the ArduPilot bootloader: download from firmware.ardupilot.org for the detected board (Copter, Heli, Plane, Rover, Sub; stable, beta, latest) or open a local file, board id check, erase, write, CRC verify, reboot. Also reachable from the connect screen for boards with no firmware |
 
 Edits are staged across tabs and written with **Save to FC**; each write waits for the PARAM_VALUE echo.
 Parameters that need a reboot (SERIAL, FRAME, GPS type, battery pins and similar) prompt for one.
@@ -62,6 +63,8 @@ npm run build          # PWA in dist/ (service worker precaches everything)
 npm run build:preview  # single file build in dist-single/ (used for the claude.ai preview)
 npm run gen:mavlink    # regenerate src/mavlink/defs.ts from pymavlink's ardupilotmega dialect
 npm run gen:frames     # regenerate src/vehicle/frames.gen.ts from an ArduPilot checkout at ../ardupilot
+npm run gen:boards     # board id table (src/firmware/boards.gen.ts) from ../ardupilot hwdef files
+npm run gen:params     # parameter docs (src/vehicle/paramMeta.gen.json) from param_parse.py --format json output in ../pm/<Vehicle>/
 ```
 
 ## Deploy (GitHub Pages)
@@ -80,6 +83,7 @@ Web Serial needs HTTPS (GitHub Pages is) or localhost.
 src/mavlink/   codec (MAVLink 1/2 parser and encoder), generated message definitions, ArduPilot enums
 src/link/      Web Serial transport, demo vehicle simulator
 src/vehicle/   Vehicle state and protocol, frames (generated from ArduPilot), DataFlash reader
+src/firmware/  .apj parser, bootloader protocol client, simulated bootloader, board id table
 src/gnss/      RTCM 3 framer and decoder, GPS_RTCM_DATA packing, NTRIP client, corrections manager, demo caster
 src/ui/        Preact UI: connect screen, shell, tabs, staged edits, frame diagram
 tools/         MAVLink and frame generators, NTRIP bridge
@@ -93,10 +97,13 @@ test/          protocol, codec, RTCM, NTRIP and DataFlash tests, fake caster
 - Battery volts per cell: ArduPilot Methodic Configurator `battery_cell_voltages.py`.
 - GPS_RTCM_DATA fragmentation: QGroundControl `RTCMMAVLinkPacket.cc`.
 - Log download behaviour: ArduPilot `AP_Logger_MAVLinkLogTransfer.cpp`. Mission protocol: `GCS_MAVLink/MissionItemProtocol.cpp`.
+- Bootloader protocol and CRC: ArduPilot `Tools/AP_Bootloader/bl_protocol.cpp` and `Tools/scripts/uploader.py`. ESC calibration: `ArduCopter/esc_calibration.cpp`.
+- Parameter documentation: ArduPilot `Tools/autotest/param_metadata/param_parse.py` (GPLv3 project; the generated text is ArduPilot's).
 - Map data: OpenStreetMap contributors; imagery Esri World Imagery. Charts: uPlot. Map: Leaflet.
 
 ## Not yet
 
 - MagFit fitting itself (the log check is in).
-- Firmware flashing and ESC calibration (v0.4).
+- Firmware: DFU flashing of boards with no ArduPilot bootloader (use STM32CubeProgrammer or Mission Planner once), and bootloader updates.
+- If firmware.ardupilot.org refuses a direct browser download, the tab links the .apj to save and open manually.
 - Map tiles are cached as you view them (network first); there is no bulk area download.

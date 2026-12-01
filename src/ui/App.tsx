@@ -6,7 +6,7 @@ import { Connect } from './Connect';
 import { ConfirmButton, SaveBar, edits } from './edits';
 import {
   IconBattery, IconCompass, IconFailsafe, IconFrame, IconLogs, IconMissions, IconMotors, IconParams, IconPid, IconPorts, IconReceiver,
-  IconRtk, IconSetup,
+  IconRtk, IconSetup, IconChip,
 } from './icons';
 import { Setup } from './tabs/Setup';
 import { Ports } from './tabs/Ports';
@@ -21,7 +21,9 @@ import { Rtk } from './tabs/Rtk';
 import { Tuning, stopLivePid } from './tabs/Tuning';
 import { Logs } from './tabs/Logs';
 import { Missions } from './tabs/Missions';
+import { Firmware, FirmwareStandalone, firmwareBusy } from './tabs/Firmware';
 import { corr, stopCorrections } from '../gnss/corrections';
+import { loadParamMeta } from '../vehicle/paramMeta';
 import fish from '../assets/fish.webp';
 import marks from '../assets/marks.webp';
 
@@ -37,10 +39,11 @@ const TABS: Tab[] = [
   { id: 'failsafe', label: 'Failsafe', icon: IconFailsafe, page: Failsafe },
   { id: 'compass', label: 'Compass', icon: IconCompass, page: Compass, tag: 'MAGFIT' },
   { id: 'rtk', label: 'RTK GPS', icon: IconRtk, page: Rtk, tag: 'NTRIP' },
-  { id: 'tuning', label: 'PID Tuning', icon: IconPid, page: Tuning, tag: 'NEW' },
-  { id: 'logs', label: 'Logs', icon: IconLogs, page: Logs, tag: 'NEW' },
-  { id: 'missions', label: 'Missions', icon: IconMissions, page: Missions, tag: 'NEW' },
+  { id: 'tuning', label: 'PID Tuning', icon: IconPid, page: Tuning },
+  { id: 'logs', label: 'Logs', icon: IconLogs, page: Logs },
+  { id: 'missions', label: 'Missions', icon: IconMissions, page: Missions },
   { id: 'parameters', label: 'Parameters', icon: IconParams, page: Parameters },
+  { id: 'firmware', label: 'Firmware', icon: IconChip, page: Firmware, tag: 'NEW' },
 ];
 
 function useHashTab(): [string, (id: string) => void] {
@@ -60,6 +63,9 @@ function useHashTab(): [string, (id: string) => void] {
 export function App({ offlineReady, installPrompt }: { offlineReady: boolean; installPrompt: (() => void) | null }) {
   const [tab, go] = useHashTab();
 
+  useEffect(() => { if (vehicle.connected.value) void loadParamMeta(); }, [vehicle.connected.value]);
+
+  if (!vehicle.connected.value && (tab === 'firmware' || firmwareBusy())) return <FirmwareStandalone onBack={() => go('setup')} />;
   if (!vehicle.connected.value) return <Connect offlineReady={offlineReady} installPrompt={installPrompt} />;
 
   const page = TABS.find(t => t.id === tab)!;

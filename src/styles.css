@@ -314,3 +314,30 @@ fieldset.changed { box-shadow: inset 3px 0 0 var(--yellow); padding-left: 10px; 
 @media (max-width: 520px) { .slider-row { grid-template-columns: 1fr 56px; } .slider-row input { grid-column: 1 / -1; grid-row: 2; } }
 tr.sel td { background: var(--accent-soft); }
 tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* Parameter table with documentation */
+.ptable { min-width: 980px; }
+.ptable td { vertical-align: top; padding-top: 9px; padding-bottom: 9px; }
+.ptable td.pname { padding-top: 15px; font-size: 12px; color: var(--text); }
+.ptable td.mono.muted { padding-top: 15px; }
+.ptable th:last-child { width: 48%; }
+.ptable select { width: 100%; }
+.pdesc { display: grid; gap: 4px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); max-width: 70ch; }
+.pdesc-title { color: var(--text); font-weight: 600; font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ptag { font: 600 10px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--yellow); border: 1px solid var(--yellow-line); border-radius: 4px; padding: 1px 5px; }
+.bits summary { cursor: pointer; color: var(--accent); font-size: 12px; }
+.bits-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; margin-top: 6px; }
+.bits-grid label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+input.out-of-range { border-color: var(--yellow); }
+
+/* Firmware */
+.kv > span:nth-child(odd) { color: var(--muted); }
+.kv > span:nth-child(even) { overflow-wrap: anywhere; }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; color: var(--text-2); }
+.fw-steps { display: flex; gap: 6px; flex-wrap: wrap; }
+.fw-steps span { font: 600 11px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); }
+.fw-steps span.now { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
+.fw-steps span.done { color: var(--green); border-color: #1f5130; background: var(--green-soft); }
+.fw-log { margin: 0; max-height: 220px; overflow: auto; padding: 10px 12px; border-radius: 8px; background: #08090c; border: 1px solid var(--line); font: 11.5px/1.5 var(--mono); color: var(--text-2); white-space: pre-wrap; }
+.standalone { max-width: 1280px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 16px; }
+.subhead { margin: 6px 0 0; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }

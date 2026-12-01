@@ -4,6 +4,7 @@ import { FRAME_CLASS, FRAME_TYPE, Q_FRAME_CLASS, countMotorOutputs, frameParamNa
 import { FrameDiagram } from '../FrameDiagram';
 import { ParamField } from '../edits';
 import { IconWarn } from '../icons';
+import { EscCalibration } from '../EscCal';
 
 const PWM_TYPE: Record<number, string> = {
   0: 'Normal PWM', 1: 'OneShot', 2: 'OneShot125', 3: 'Brushed', 4: 'DShot150', 5: 'DShot300', 6: 'DShot600',
@@ -98,6 +99,8 @@ export function Motors() {
           <ParamField name="MOT_BAT_VOLT_MIN" label="Battery min" unit="V" />
         </div>
       </section>
+
+      <EscCalibration propsOff={propsOff} />
     </>
   );
 }
