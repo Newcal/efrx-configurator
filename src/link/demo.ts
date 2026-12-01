@@ -42,7 +42,15 @@ const DEMO_PARAMS: P[] = [
   ['RC2_MIN', 988, I16], ['RC2_MAX', 2012, I16], ['RC2_TRIM', 1500, I16],
   ['RC3_MIN', 988, I16], ['RC3_MAX', 2012, I16], ['RC3_TRIM', 988, I16],
   ['RC4_MIN', 988, I16], ['RC4_MAX', 2012, I16], ['RC4_TRIM', 1500, I16],
-  ['RC7_OPTION', 0, I16], ['RC8_OPTION', 0, I16], ['RC9_OPTION', 0, I16],
+  ['RC1_REVERSED', 0, I8], ['RC1_DZ', 30, I16],
+  ['RC2_REVERSED', 0, I8], ['RC2_DZ', 30, I16],
+  ['RC3_REVERSED', 0, I8], ['RC3_DZ', 30, I16],
+  ['RC4_REVERSED', 0, I8], ['RC4_DZ', 30, I16],
+  ['RC5_MIN', 1100, I16], ['RC5_MAX', 1900, I16], ['RC5_TRIM', 1500, I16], ['RC5_REVERSED', 0, I8], ['RC5_DZ', 0, I16],
+  ['RC6_MIN', 1100, I16], ['RC6_MAX', 1900, I16], ['RC6_TRIM', 1500, I16], ['RC6_REVERSED', 0, I8], ['RC6_DZ', 0, I16],
+  ['RC7_MIN', 1100, I16], ['RC7_MAX', 1900, I16], ['RC7_TRIM', 1500, I16], ['RC7_REVERSED', 0, I8], ['RC7_DZ', 0, I16],
+  ['RC8_MIN', 1100, I16], ['RC8_MAX', 1900, I16], ['RC8_TRIM', 1500, I16], ['RC8_REVERSED', 0, I8], ['RC8_DZ', 0, I16],
+  ['RC5_OPTION', 0, I16], ['RC6_OPTION', 0, I16], ['RC7_OPTION', 0, I16], ['RC8_OPTION', 0, I16], ['RC9_OPTION', 0, I16],
   ['FS_THR_ENABLE', 1, I8], ['FS_THR_VALUE', 975, I16], ['FS_GCS_ENABLE', 0, I8], ['FS_EKF_ACTION', 1, I8],
   ['FS_EKF_THRESH', 0.8, F], ['FS_CRASH_CHECK', 1, I8], ['FS_OPTIONS', 16, I32],
   ['BATT_MONITOR', 4, I8], ['BATT_CAPACITY', 10000, I32], ['BATT_VOLT_PIN', 14, I8], ['BATT_CURR_PIN', 15, I8],
@@ -587,8 +595,11 @@ export class DemoTransport implements Transport {
 
   private rcAndServo(): void {
     const t = this.t();
-    const stick = (phase: number, amp = 380) => Math.round(1500 + amp * Math.sin(t * 0.8 + phase));
-    const ch = [stick(0), stick(1.3), Math.round(1050 + 50 * (1 + Math.sin(t * 0.5))), stick(2.1), 1165, 1000, 1500, 1000, 1000, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 0, 0];
+    // A pilot moving the sticks to the ends for 10 s, then leaving them centred with throttle down for 10 s
+    const sweeping = t % 20 < 10;
+    const stick = (phase: number) => Math.round(1500 + (sweeping ? 512 : 0) * Math.sin(t * 1.6 + phase) + (sweeping ? 0 : Math.round(Math.sin(t * 7 + phase) * 2)));
+    const thr = sweeping ? Math.round(1500 + 512 * Math.sin(t * 1.1)) : 988;
+    const ch = [stick(0), stick(1.3), thr, stick(2.1), 1165, 1000, 1500, 1000, 1000, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 0, 0];
     const fields: Record<string, FieldValue> = { time_boot_ms: Math.round(t * 1000), chancount: 16, rssi: 214 };
     ch.forEach((v, i) => { fields[`chan${i + 1}_raw`] = v; });
     this.emit('RC_CHANNELS', fields);

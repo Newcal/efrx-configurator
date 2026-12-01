@@ -362,3 +362,11 @@ input.out-of-range { border-color: var(--yellow); }
 .bug-count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #ff5c5c; color: #fff; font: 700 10px/18px var(--mono); text-align: center; }
 .bug-modal { max-width: 620px; max-height: calc(100vh - 32px); overflow-y: auto; }
 .bug-modal textarea { width: 100%; resize: vertical; font: inherit; }
+
+/* Radio calibration */
+.calrow { display: grid; grid-template-columns: 40px 1fr 96px; gap: 10px; align-items: center; font-size: 12px; }
+.caltrack { position: relative; height: 14px; border-radius: 7px; background: var(--bar-bg, #1a1f2b); overflow: hidden; }
+.calrange { position: absolute; top: 0; bottom: 0; background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 7px; }
+.calnow { position: absolute; top: -1px; bottom: -1px; width: 3px; margin-left: -1px; background: var(--accent); border-radius: 2px; }
+.chtable td { vertical-align: middle; }
+.chtable input.changed { border-color: var(--yellow); }

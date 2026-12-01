@@ -1,6 +1,8 @@
 import { vehicle } from '../../vehicle/vehicle';
 import { modeTable } from '../../mavlink/enums';
-import { ParamField } from '../edits';
+import { ParamField, isChanged, stage, valueOf } from '../edits';
+import { RcCalibration } from '../RcCalibration';
+import { paramInfo } from '../../vehicle/paramMeta';
 
 const SLOT_EDGES = [1230, 1360, 1490, 1620, 1749];
 const SLOT_RANGE = ['0 to 1230', '1231 to 1360', '1361 to 1490', '1491 to 1620', '1621 to 1749', '1750 +'];
@@ -29,7 +31,7 @@ export function Receiver() {
   return (
     <>
       <div class="page-head">
-        <div><h1>RECEIVER</h1><div class="meta">Live RC input, channel map and flight mode switch.</div></div>
+        <div><h1>RADIO</h1><div class="meta">Live RC input, radio calibration, channel settings, flight mode switch.</div></div>
         <div class="row">
           <div class="chip"><span class={`dot ${rssiPct === null ? '' : rssiPct > 60 ? 'ok' : rssiPct > 30 ? 'warn' : 'bad'}`} />RSSI <span class="mono">{rssiPct === null ? 'n/a' : `${rssiPct}%`}</span></div>
           <div class="chip">Mode <span class="mono" style={{ color: 'var(--accent)' }}>{modes[vehicle.customMode.value] ?? vehicle.customMode.value}</span></div>
@@ -51,7 +53,8 @@ export function Receiver() {
           })}
         </section>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
+          <RcCalibration />
           <section class="panel">
             <h2>Flight modes{modeCh ? ` · CH${modeCh}` : ''}</h2>
             {[1, 2, 3, 4, 5, 6].map(i => (
@@ -74,6 +77,50 @@ export function Receiver() {
           </section>
         </div>
       </div>
+      <ChannelSettings count={count} names={names} />
     </>
+  );
+}
+
+function ChannelSettings({ count, names }: { count: number; names: Record<number, string> }) {
+  const fam = vehicle.family.value;
+  const optInfo = paramInfo('RC5_OPTION', fam);
+  const options: Record<number, string> = Object.fromEntries((optInfo?.values ?? []).map(([k, v]) => [k, v]));
+  const rows = Array.from({ length: count }, (_, i) => i + 1).filter(n => vehicle.params.value.has(`RC${n}_MIN`));
+  return (
+    <section class="panel">
+      <div class="panel-head"><h2>Channel settings</h2><span class="muted" style={{ fontSize: '12px' }}>Saved with Save to FC</span></div>
+      <div class="table-wrap">
+        <table class="chtable">
+          <thead><tr><th>Ch</th><th>Min</th><th>Trim</th><th>Max</th><th>Reversed</th><th>Deadzone</th><th>Switch function (RCn_OPTION)</th></tr></thead>
+          <tbody>
+            {rows.map(n => {
+              const rev = `RC${n}_REVERSED`;
+              const opt = `RC${n}_OPTION`;
+              const ov = valueOf(opt);
+              return (
+                <tr>
+                  <td class="mono">{n}{names[n] ? <span class="muted"> {names[n]}</span> : ''}</td>
+                  {(['MIN', 'TRIM', 'MAX'] as const).map(k => {
+                    const name = `RC${n}_${k}`;
+                    return <td><input class={`mono${isChanged(name) ? ' changed' : ''}`} type="number" aria-label={name} value={valueOf(name) ?? ''} style={{ width: '82px', height: '30px' }}
+                      onChange={e => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v)) stage(name, v); }} /></td>;
+                  })}
+                  <td>{vehicle.params.value.has(rev) && <input type="checkbox" aria-label={rev} checked={(valueOf(rev) ?? 0) > 0} onChange={e => stage(rev, (e.target as HTMLInputElement).checked ? 1 : 0)} />}</td>
+                  <td>{vehicle.params.value.has(`RC${n}_DZ`) && <input class="mono" type="number" aria-label={`RC${n}_DZ`} value={valueOf(`RC${n}_DZ`) ?? 0} style={{ width: '64px', height: '30px' }}
+                    onChange={e => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v)) stage(`RC${n}_DZ`, v); }} />}</td>
+                  <td>{vehicle.params.value.has(opt) && !names[n] ? (
+                    <select aria-label={opt} value={String(ov ?? 0)} style={{ height: '30px', maxWidth: '260px' }} onChange={e => stage(opt, Number((e.target as HTMLSelectElement).value))}>
+                      {ov !== undefined && !(ov in options) && <option value={String(ov)}>{ov}</option>}
+                      {Object.entries(options).map(([k, v]) => <option value={k}>{k}: {v}</option>)}
+                    </select>
+                  ) : <span class="muted" style={{ fontSize: '12px' }}>{names[n] ? 'stick / mode channel' : ''}</span>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

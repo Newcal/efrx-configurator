@@ -35,7 +35,7 @@ const TABS: Tab[] = [
   { id: 'setup', label: 'Setup', icon: IconSetup, page: Setup },
   { id: 'frame', label: 'Frame', icon: IconFrame, page: Frame },
   { id: 'ports', label: 'Ports', icon: IconPorts, page: Ports },
-  { id: 'receiver', label: 'Receiver', icon: IconReceiver, page: Receiver },
+  { id: 'receiver', label: 'Radio (RC)', icon: IconReceiver, page: Receiver },
   { id: 'motors', label: 'Motors', icon: IconMotors, page: Motors },
   { id: 'battery', label: 'Battery', icon: IconBattery, page: Battery },
   { id: 'failsafe', label: 'Failsafe', icon: IconFailsafe, page: Failsafe },
