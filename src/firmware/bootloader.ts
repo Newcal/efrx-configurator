@@ -76,13 +76,20 @@ export class Bootloader {
     for (;;) {
       this.flush();
       await this.send(GET_SYNC, EOC);
-      try { await this.getSync(250); return; } catch (e) {
+      try {
+        await this.getSync(250);
+        // A slow first reply can leave extra INSYNC/OK pairs queued from earlier attempts: let them land, then drop them
+        await new Promise(r => setTimeout(r, 120));
+        this.flush();
+        return;
+      } catch (e) {
         if (Date.now() > deadline) throw new BootloaderError('No reply from a bootloader on this port. Check the board rebooted into the bootloader (fast blinking LED) and that you picked its port.');
       }
     }
   }
 
   async info(param: number): Promise<number> {
+    this.flush();
     await this.send(GET_DEVICE, param, EOC);
     const v = await this.u32();
     await this.getSync();
@@ -102,6 +109,7 @@ export class Bootloader {
   }
 
   async erase(onTick?: (s: number) => void): Promise<void> {
+    this.flush();
     await this.send(CHIP_ERASE, EOC);
     const start = Date.now();
     const tick = setInterval(() => onTick?.((Date.now() - start) / 1000), 200);
@@ -119,6 +127,7 @@ export class Bootloader {
   }
 
   async crc(): Promise<number> {
+    this.flush();
     await this.send(GET_CRC, EOC);
     const v = await this.u32(10000);
     await this.getSync();
@@ -141,7 +150,13 @@ export class Bootloader {
     return v;
   }
 
+  /** True if a bootloader still answers on this link (used to tell whether the board started its firmware). */
+  async alive(timeoutMs = 600): Promise<boolean> {
+    try { this.flush(); await this.send(GET_SYNC, EOC); await this.getSync(timeoutMs); return true; } catch { return false; }
+  }
+
   async reboot(blRev: number): Promise<void> {
+    this.flush();
     await this.send(BOOT, EOC);
     if (blRev >= 3) {
       try { await this.getSync(1500); } catch { /* the port can drop as the board resets */ }
@@ -149,7 +164,7 @@ export class Bootloader {
   }
 }
 
-export type FlashStep = 'sync' | 'identify' | 'erase-extf' | 'program-extf' | 'verify-extf' | 'erase' | 'program' | 'verify' | 'reboot' | 'done';
+export type FlashStep = 'sync' | 'start' | 'identify' | 'erase-extf' | 'program-extf' | 'verify-extf' | 'erase' | 'program' | 'verify' | 'reboot' | 'done';
 export interface FlashProgress { step: FlashStep; done: number; total: number; message: string }
 
 /** Board id check as uploader.py does it. Returns an error message or null. */
@@ -163,9 +178,9 @@ export function checkBoard(info: BoardInfo, apj: Apj): string | null {
 }
 
 /** The whole uploader.py sequence: identify, check, (external flash), erase, program, CRC verify, reboot. */
-export async function flashFirmware(bl: Bootloader, apj: Apj, onProgress: (p: FlashProgress) => void, opts: { force?: boolean } = {}): Promise<BoardInfo> {
+export async function flashFirmware(bl: Bootloader, apj: Apj, onProgress: (p: FlashProgress) => void, opts: { force?: boolean; info?: BoardInfo } = {}): Promise<BoardInfo> {
   onProgress({ step: 'identify', done: 0, total: 1, message: 'Talking to the bootloader' });
-  const info = await bl.identify();
+  const info = opts.info ?? await bl.identify();
   const problem = checkBoard(info, apj);
   if (problem && !(opts.force && info.boardId !== apj.boardId && apj.image.length <= info.flashSize)) throw new BootloaderError(problem);
 

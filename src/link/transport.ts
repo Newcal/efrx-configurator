@@ -19,7 +19,7 @@ export class WebSerialTransport implements Transport {
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
   private closing = false;
 
-  constructor(private readonly port: SerialPort, private readonly baudRate: number) {}
+  constructor(readonly port: SerialPort, private readonly baudRate: number) {}
 
   get label(): string {
     const info = this.port.getInfo();

@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { vehicle } from '../vehicle/vehicle';
 import { compareVersions, latestStable, loadMirror, mirror } from '../firmware/mirror';
-import { defaultVehicle, detectedBoardId } from './tabs/Firmware';
+import { defaultVehicle, detectedBoardId, prepareUpdate } from './tabs/Firmware';
 import { boardLabel } from '../firmware/apj';
 
 const NOTES: Record<string, string> = {
@@ -57,7 +57,7 @@ export function FirmwareNotice({ go }: { go: (tab: string) => void }) {
         <div class="row" style={{ gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <a class="btn" href={NOTES[vt]} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Release notes</a>
           <button class="btn" type="button" onClick={close}>Not now</button>
-          <button class="btn primary" type="button" onClick={() => { close(); go('firmware'); }}>Update firmware</button>
+          <button class="btn primary" type="button" onClick={() => { close(); prepareUpdate(); go('firmware'); }}>Update firmware</button>
         </div>
       </div>
     </div>

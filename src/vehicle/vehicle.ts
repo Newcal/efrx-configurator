@@ -99,6 +99,8 @@ export class Vehicle {
   readonly magCal = signal<MagCalState>({ active: false, progress: {}, status: {}, fitness: {}, finished: false });
 
   private transport: Transport | null = null;
+  /** The open link, for code that needs the underlying port (firmware update reconnect). */
+  get link(): Transport | null { return this.transport; }
   private parser = new MavParser();
   private seq = 0;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
