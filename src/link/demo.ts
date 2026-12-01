@@ -65,7 +65,9 @@ const DEMO_PARAMS: P[] = [
   ['MOT_PWM_TYPE', 6, I8], ['MOT_PWM_MIN', 1000, I16], ['MOT_PWM_MAX', 2000, I16], ['ESC_CALIBRATION', 0, I8], ['MOT_SPIN_ARM', 0.08, F], ['MOT_SPIN_MIN', 0.12, F], ['MOT_SPIN_MAX', 0.95, F],
   ['MOT_THST_EXPO', 0.65, F], ['MOT_THST_HOVER', 0.32, F], ['MOT_BAT_VOLT_MAX', 25.2, F], ['MOT_BAT_VOLT_MIN', 19.8, F],
   ['SERVO1_FUNCTION', 33, I16], ['SERVO2_FUNCTION', 34, I16], ['SERVO3_FUNCTION', 35, I16], ['SERVO4_FUNCTION', 36, I16],
-  ['SERVO5_FUNCTION', 0, I16], ['SERVO6_FUNCTION', 0, I16], ['SERVO9_FUNCTION', 0, I16],
+  ['SERVO5_FUNCTION', 0, I16], ['SERVO6_FUNCTION', 0, I16], ['SERVO7_FUNCTION', 0, I16], ['SERVO8_FUNCTION', 0, I16],
+  ['SERVO9_FUNCTION', 0, I16], ['SERVO10_FUNCTION', 0, I16], ['SERVO11_FUNCTION', 0, I16], ['SERVO12_FUNCTION', 0, I16],
+  ['SERVO13_FUNCTION', 0, I16], ['SERVO14_FUNCTION', 0, I16], ['SERVO15_FUNCTION', 0, I16], ['SERVO16_FUNCTION', 0, I16],
   ['INS_ACCOFFS_X', 0.012, F], ['INS_ACCOFFS_Y', -0.034, F], ['INS_ACCOFFS_Z', 0.05, F],
   ['INS_GYRO_FILTER', 40, I16], ['INS_HNTCH_ENABLE', 1, I8], ['INS_HNTCH_FREQ', 80, F],
   ['AHRS_EKF_TYPE', 3, I8], ['AHRS_ORIENTATION', 0, I8], ['AHRS_TRIM_X', 0.002, F], ['AHRS_TRIM_Y', -0.004, F],
@@ -253,6 +255,7 @@ export class DemoTransport implements Transport {
       case MAV_CMD.PREFLIGHT_REBOOT_SHUTDOWN:
         this.ack(cmd, 0);
         this.text(6, 'Rebooting (simulated)');
+        if (Math.round(f.param1) === 1) this.silentUntil = Date.now() + 4000;
         break;
       case MAV_CMD.RUN_PREARM_CHECKS:
         this.ack(cmd, 0);
@@ -348,7 +351,11 @@ export class DemoTransport implements Transport {
     this.text(4, 'PreArm: Throttle below failsafe');
   }
 
+  /** Simulated reboot: no heartbeat for a few seconds, like a real board restarting. */
+  private silentUntil = 0;
+
   private heartbeat(): void {
+    if (Date.now() < this.silentUntil) return;
     this.emit('HEARTBEAT', { type: 2, autopilot: 3, base_mode: 0x51, custom_mode: this.mode, system_status: 3, mavlink_version: 3 });
     this.emit('MISSION_CURRENT', { seq: this.mission.length > 1 ? 1 : 0, total: Math.max(0, this.mission.length - 1), mission_state: this.mission.length > 1 ? 2 : 1, mission_mode: 0 });
   }

@@ -42,7 +42,7 @@ function TypeCard({ cls, type, selected, onPick }: { cls: number; type: number; 
     <button type="button" class={`pick wide${selected ? ' on' : ''}`} aria-pressed={selected} onClick={onPick}>
       <span class="pick-art"><FrameDiagram layout={layout} size={120} compact label={`${FRAME_TYPE[type] ?? type} layout`} /></span>
       <span class="pick-name">{FRAME_TYPE[type] ?? `Type ${type}`}</span>
-      <span class="pick-sub">{FRAME_TYPE_NOTE[type] ?? `FRAME_TYPE ${type}`}</span>
+      <span class="pick-sub">{(type === 3 && cls !== 1 ? undefined : FRAME_TYPE_NOTE[type]) ?? `FRAME_TYPE ${type}`}</span>
     </button>
   );
 }

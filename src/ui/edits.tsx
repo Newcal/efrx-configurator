@@ -7,6 +7,8 @@ import { paramInfo } from '../vehicle/paramMeta';
 export const edits = signal<Record<string, number>>({});
 export const editCount = computed(() => Object.keys(edits.value).length);
 export const rebootNeeded = signal(false);
+/** A frame parameter was saved: ArduPilot only builds the new motor layout at boot. */
+export const frameRebootPending = signal(false);
 
 const REBOOT_PARAMS = /^(SERIAL\d_|FRAME_|Q_FRAME_|Q_ENABLE|SERVO\d+_FUNCTION|GPS\d?_(TYPE|GNSS_MODE|RATE_MS)|GPS_AUTO_CONFIG|GPS\d?_TYPE|BRD_|CAN_|INS_ENABLE|EK3_ENABLE|AHRS_EKF_TYPE|MOT_PWM_TYPE|SERVO_BLH|SERVO_DSHOT|COMPASS_(DEV_ID|PRIO)|RC_PROTOCOLS|BATT\d?_(MONITOR|VOLT_PIN|CURR_PIN)|LOG_BACKEND)/;
 
@@ -40,6 +42,7 @@ export function SaveBar() {
     for (const n of failed) next[n] = changes[n];
     edits.value = next;
     if (Object.keys(changes).some(n => !failed.includes(n) && (REBOOT_PARAMS.test(n) || paramInfo(n, vehicle.family.value)?.reboot))) rebootNeeded.value = true;
+    if (Object.keys(changes).some(n => !failed.includes(n) && /^(Q_)?FRAME_(CLASS|TYPE)$/.test(n))) frameRebootPending.value = true;
     if (failed.length) setError(`Not confirmed by the FC: ${failed.join(', ')}`);
     setBusy(false);
   };
@@ -58,7 +61,7 @@ export function SaveBar() {
         <>
           <span>Saved. Some changes apply after a reboot.</span>
           <button class="btn small" type="button" onClick={() => { rebootNeeded.value = false; setError(''); }}>Later</button>
-          <button class="btn small primary" type="button" onClick={() => { rebootNeeded.value = false; void vehicle.reboot(); }}>Reboot FC</button>
+          <button class="btn small primary" type="button" onClick={() => { rebootNeeded.value = false; frameRebootPending.value = false; void vehicle.reboot(); }}>Reboot FC</button>
         </>
       )}
       {!editCount.value && !rebootNeeded.value && error && (

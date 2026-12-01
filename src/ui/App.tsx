@@ -3,7 +3,7 @@ import type { ComponentType } from 'preact';
 import { vehicle } from '../vehicle/vehicle';
 import { GPS_FIX } from '../mavlink/enums';
 import { Connect } from './Connect';
-import { ConfirmButton, SaveBar, edits } from './edits';
+import { ConfirmButton, SaveBar, edits, frameRebootPending } from './edits';
 import {
   IconBattery, IconCompass, IconFailsafe, IconFrame, IconLogs, IconMissions, IconMotors, IconParams, IconPid, IconPorts, IconReceiver,
   IconRtk, IconSetup, IconChip,
@@ -64,6 +64,8 @@ export function App({ offlineReady, installPrompt }: { offlineReady: boolean; in
   const [tab, go] = useHashTab();
 
   useEffect(() => { if (vehicle.connected.value) void loadParamMeta(); }, [vehicle.connected.value]);
+  // A reboot drops the heartbeat, so a lost link means the new frame layout is now active
+  useEffect(() => { if (!vehicle.linkOk.value) frameRebootPending.value = false; }, [vehicle.linkOk.value]);
 
   if (!vehicle.connected.value && (tab === 'firmware' || firmwareBusy())) return <FirmwareStandalone onBack={() => go('setup')} />;
   if (!vehicle.connected.value) return <Connect offlineReady={offlineReady} installPrompt={installPrompt} />;
@@ -108,6 +110,7 @@ export function App({ offlineReady, installPrompt }: { offlineReady: boolean; in
           <div class="chip square mono">{v.linkLabel.value}</div>
           <ConfirmButton class="btn danger" label="Disconnect" ask="Discard unsaved changes?" yes="Disconnect" skip={!Object.keys(edits.value).length} onConfirm={disconnect} />
         </div>
+        <SaveBar />
       </header>
 
       <div class="body">
@@ -131,7 +134,6 @@ export function App({ offlineReady, installPrompt }: { offlineReady: boolean; in
         </main>
       </div>
 
-      <SaveBar />
       <footer class="status">
         <span>MAVLink · SYSID {v.sysid.value || '?'} · rx {stats.frames} · lost {stats.lost}{stats.crcErrors ? ` · crc ${stats.crcErrors}` : ''}</span>
         <span>EFRX Configurator {__APP_VERSION__}{offlineReady ? ' · offline ready' : ''}</span>

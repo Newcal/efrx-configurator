@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { Vehicle, vehicle } from '../../vehicle/vehicle';
 import { FRAME_CLASS, FRAME_TYPE, Q_FRAME_CLASS, countMotorOutputs, frameParamNames, letter, motorLayout, motorOutputIndex } from '../../vehicle/frames';
 import { FrameDiagram } from '../FrameDiagram';
-import { ParamField } from '../edits';
+import { ParamField, frameRebootPending, isChanged, valueOf } from '../edits';
 import { IconWarn } from '../icons';
 import { EscCalibration } from '../EscCal';
 
@@ -18,14 +18,18 @@ export function Motors() {
   const [msg, setMsg] = useState('');
   const p = (n: string) => vehicle.param(n);
   const names = frameParamNames(n => vehicle.params.value.has(n));
-  const layout = names ? motorLayout(p(names.cls), p(names.type)) : null;
+  // Follow the frame picked on the Frame tab straight away, even before it is saved
+  const fv = (n: string) => valueOf(n);
+  const layout = names ? motorLayout(fv(names.cls), fv(names.type)) : null;
   const motorCount = layout?.length ?? countMotorOutputs(p);
+  const frameUnsaved = !!names && (isChanged(names.cls) || isChanged(names.type));
+  const assigned = countMotorOutputs(fv);
   const servo = vehicle.servo.value;
   const outputOf = (motor: number) => {
     const idx = motorOutputIndex(p, motor);
     return idx >= 0 ? servo[idx] ?? 0 : 0;
   };
-  const ready = propsOff && !vehicle.armed.value && vehicle.linkOk.value;
+  const ready = propsOff && !vehicle.armed.value && vehicle.linkOk.value && !frameUnsaved;
 
   const test = async (order: number, count = 1) => {
     setMsg(count > 1 ? `Testing all ${count} motors in order` : `Testing motor ${letter(order)}`);
@@ -34,7 +38,7 @@ export function Motors() {
   };
 
   const frameLabel = names
-    ? `${(names.quadplane ? Q_FRAME_CLASS : FRAME_CLASS)[p(names.cls) ?? -1] ?? 'Frame ?'} ${FRAME_TYPE[p(names.type) ?? -1] ?? ''}`
+    ? `${(names.quadplane ? Q_FRAME_CLASS : FRAME_CLASS)[fv(names.cls) ?? -1] ?? 'Frame ?'} ${FRAME_TYPE[fv(names.type) ?? -1] ?? ''}`
     : 'Motor outputs';
 
   return (
@@ -51,12 +55,23 @@ export function Motors() {
         </label>
       </div>
 
+      {frameUnsaved && (
+        <div class="alert"><IconWarn /><span><b>Frame changed but not saved.</b> Press Save to FC, then reboot the flight controller. Motor test is off until then because the FC still runs the old layout.</span></div>
+      )}
+      {!frameUnsaved && frameRebootPending.value && (
+        <div class="alert"><IconWarn /><span><b>Reboot the flight controller</b> (Setup tab or the save bar) before testing. ArduPilot builds the motor layout at boot, so until then the test follows the old frame.</span></div>
+      )}
+      {layout && assigned > 0 && assigned < layout.length && (
+        <div class="alert"><IconWarn /><span>This frame has {layout.length} motors but only {assigned} outputs are set to a motor function. Assign the rest on the <a href="#frame">Frame tab</a>, save and reboot.</span></div>
+      )}
+
       <div class="grid">
         <section class="panel" style={{ alignItems: 'center' }}>
           <div class="panel-head" style={{ alignSelf: 'stretch' }}><h2>Layout</h2><span class="muted" style={{ fontSize: '12px' }}>Click a motor to spin it</span></div>
           {layout ? <FrameDiagram layout={layout} size={320} canTest={ready} onTest={o => void test(o)} outputs={outputOf} label="Motor layout, nose up. Select a motor to test it." /> : (
             <div class="empty">No diagram for this frame. Use the buttons to test each output.</div>
           )}
+          {msg && <p class="mono" role="status" style={{ alignSelf: 'stretch', color: 'var(--text-2)', margin: 0 }}>{msg}</p>}
           <p style={{ alignSelf: 'stretch' }}>Cyan spins clockwise, magenta counter clockwise, seen from above. Letters are the test order, M is the output. Change the frame on the <a href="#frame">Frame tab</a>.</p>
         </section>
 

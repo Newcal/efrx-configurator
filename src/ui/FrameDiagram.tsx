@@ -72,6 +72,8 @@ export function FrameDiagram({ layout, size = 300, onTest, canTest = false, outp
             onClick={() => canTest && onTest!(m.order)}
             onKeyDown={e => { if (canTest && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onTest!(m.order); } }}>
             {body}
+            {/* Hit area over the whole prop disc and labels, so the click never lands on a gap */}
+            <circle cx={m.px} cy={m.py + (lower ? 8 : 0)} r={prop + (lower ? 12 : 6)} fill="transparent" pointer-events="all" />
           </g>
         );
       })}
