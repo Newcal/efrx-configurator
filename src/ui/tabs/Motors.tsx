@@ -72,7 +72,7 @@ export function Motors() {
             <div class="empty">No diagram for this frame. Use the buttons to test each output.</div>
           )}
           {msg && <p class="mono" role="status" style={{ alignSelf: 'stretch', color: 'var(--text-2)', margin: 0 }}>{msg}</p>}
-          <p style={{ alignSelf: 'stretch' }}>Cyan spins clockwise, magenta counter clockwise, seen from above. Letters are the test order, M is the output. Change the frame on the <a href="#frame">Frame tab</a>.</p>
+          <p style={{ alignSelf: 'stretch' }}>Cyan spins clockwise, magenta counter clockwise, seen from above. Letters are the test order, M is the output.{layout && new Set(layout.map(m => `${m.x},${m.y}`)).size < layout.length ? " On coaxial frames each arm shows its top motor (solid) and bottom motor (dashed) side by side." : ""} Change the frame on the <a href="#frame">Frame tab</a>.</p>
         </section>
 
         <section class="panel">

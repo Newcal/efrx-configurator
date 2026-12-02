@@ -32,12 +32,21 @@ export function FrameDiagram({ layout, size = 300, onTest, canTest = false, outp
         <line x1={c} y1={c} x2={m.px} y2={m.py} stroke="#3a4150" stroke-width={compact ? 4 : 8} stroke-linecap="round" />
       ))}
       <rect x={c - size * 0.07} y={c - size * 0.08} width={size * 0.14} height={size * 0.16} rx={size * 0.03} fill="#151923" stroke="#4a5263" stroke-width="2" />
-      {placed.map(m => {
+      {placed.map(m0 => {
+        // Coaxial frames in the full size diagram: top and bottom motors side by side across the arm end,
+        // each its own clickable disc (nested rings left the bottom motors with nothing to click)
+        const split = coaxial && !compact;
+        let m = m0;
+        if (split) {
+          const dx = m0.px - c, dy = m0.py - c, len = Math.hypot(dx, dy) || 1;
+          const side = m0.layer > 0 ? 1 : -1;
+          m = { ...m0, px: m0.px + (-dy / len) * prop * 0.8 * side, py: m0.py + (dx / len) * prop * 0.8 * side };
+        }
         const pwm = outputs?.(m.motor) ?? 0;
         const spinning = pwm > 1050;
         const color = m.spin === 'CW' ? CW : m.spin === 'CCW' ? CCW : '#8b93a3';
-        const lower = m.layer > 0;
-        const r = lower ? prop * 0.66 : prop;
+        const lower = m.layer > 0 && !split;
+        const r = split ? prop * 0.74 : lower ? prop * 0.66 : prop;
         const interactive = !!onTest;
         // Second motor on the arm: dashed inner ring, label outside the ring
         const lx = m.px;
@@ -45,9 +54,16 @@ export function FrameDiagram({ layout, size = 300, onTest, canTest = false, outp
         const body = (
           <>
             <circle class="prop" cx={m.px} cy={m.py} r={r} fill={spinning ? `${color}33` : lower ? 'none' : '#0e1016'} stroke={color}
-              stroke-width="2" stroke-opacity="0.9" stroke-dasharray={lower ? '4 3' : undefined} />
-            {!compact && !lower && <path d={arrow(m.px, m.py, prop + 5, m.spin)} fill="none" stroke={color} stroke-width="1.6" stroke-opacity="0.7" />}
-            {!lower && font > 0 && (
+              stroke-width="2" stroke-opacity="0.9" stroke-dasharray={lower || (split && m.layer > 0) ? '4 3' : undefined} />
+            {split && (
+              <>
+                <path d={arrow(m.px, m.py, r + 4, m.spin)} fill="none" stroke={color} stroke-width="1.4" stroke-opacity="0.7" />
+                <text x={m.px} y={m.py - 3} text-anchor="middle" fill="#f2f4f7" font-size="14" font-weight="700" font-family="JetBrains Mono, monospace">{letter(m.order)}</text>
+                <text x={m.px} y={m.py + 10} text-anchor="middle" fill="#8b93a3" font-size="9" font-family="JetBrains Mono, monospace">M{m.motor} {m.spin}</text>
+              </>
+            )}
+            {!compact && !lower && !split && <path d={arrow(m.px, m.py, prop + 5, m.spin)} fill="none" stroke={color} stroke-width="1.6" stroke-opacity="0.7" />}
+            {!lower && !split && font > 0 && (
               <text x={m.px} y={m.py + (compact ? 3 : coaxial ? -6 : -2)} text-anchor="middle" fill="#f2f4f7" font-size={font} font-weight="700" font-family="JetBrains Mono, monospace">
                 {compact ? m.motor : letter(m.order)}
               </text>
@@ -55,7 +71,7 @@ export function FrameDiagram({ layout, size = 300, onTest, canTest = false, outp
             {!compact && !lower && !coaxial && (
               <text x={m.px} y={m.py + 14} text-anchor="middle" fill="#8b93a3" font-size="10" font-family="JetBrains Mono, monospace">M{m.motor} {m.spin || 'n/a'}</text>
             )}
-            {!compact && coaxial && !lower && (
+            {!compact && coaxial && !lower && !split && (
               <text x={m.px} y={m.py + 9} text-anchor="middle" fill="#8b93a3" font-size="9" font-family="JetBrains Mono, monospace">M{m.motor} {m.spin}</text>
             )}
             {!compact && lower && (
@@ -73,7 +89,7 @@ export function FrameDiagram({ layout, size = 300, onTest, canTest = false, outp
             onKeyDown={e => { if (canTest && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onTest!(m.order); } }}>
             {body}
             {/* Hit area over the whole prop disc and labels, so the click never lands on a gap */}
-            <circle cx={m.px} cy={m.py + (lower ? 8 : 0)} r={prop + (lower ? 12 : 6)} fill="transparent" pointer-events="all" />
+            <circle cx={m.px} cy={m.py + (split ? 3 : lower ? 8 : 0)} r={split ? r + 3 : prop + (lower ? 12 : 6)} fill="transparent" pointer-events="all" />
           </g>
         );
       })}
