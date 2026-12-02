@@ -219,8 +219,18 @@ jobs:
           gh release create "$TAG" "$APK" efrx-gcs.json -R "$REPO" --latest \
             --title "EFRX GCS $EFRX_CFG_VERSION (build $RUN)" \
             --notes "${NOTES:-EFRX GCS build $RUN with EFRX Configurator $EFRX_CFG_VERSION.}"
+          echo "Download: https://github.com/$REPO/releases/latest/download/EFRX-GCS.apk" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Not published
-        if: (github.event_name == 'push' || inputs.publish) && env.HAS_KEYSTORE != 'true'
+      - name: Test download (not pushed to devices)
+        if: env.HAS_KEYSTORE != 'true'
         shell: bash
-        run: echo "::warning::Not pushed to devices - add EFRX_KEYSTORE_BASE64 and EFRX_KEYSTORE_PASSWORD first. Updates must be signed with the same key as the installed app."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          echo "::warning::Signed with a throwaway key: published as a test download only, not pushed to devices. Add EFRX_KEYSTORE_BASE64 and EFRX_KEYSTORE_PASSWORD for pushed updates."
+          gh release create "gcs-test-b$RUN" "$RUNNER_TEMP/build/EFRX-GCS.apk" -R "$REPO" --prerelease \
+            --title "EFRX GCS $EFRX_CFG_VERSION test (build $RUN)" \
+            --notes "Test build signed with a throwaway key: uninstall any earlier EFRX-GCS before installing. Not pushed to devices."
+          echo "Download: https://github.com/$REPO/releases/download/gcs-test-b$RUN/EFRX-GCS.apk" >> "$GITHUB_STEP_SUMMARY"
