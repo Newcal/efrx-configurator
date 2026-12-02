@@ -26,7 +26,8 @@ function serviceWorker(): Plugin {
         .replace('__FILES__', JSON.stringify(['./', ...files.filter(f => f !== './index.html'), './index.html']));
       writeFileSync(join(dist, 'sw.js'), src);
       // Read by the update prompt to name the new version; not precached
-      writeFileSync(join(dist, 'version.json'), JSON.stringify({ version, built: new Date().toISOString() }));
+      const changes = JSON.parse(readFileSync('src/changelog.json', 'utf8')) as { version: string; items: string[] }[];
+      writeFileSync(join(dist, 'version.json'), JSON.stringify({ version, built: new Date().toISOString(), items: changes.find(c => c.version === version)?.items ?? [] }));
     },
   };
 }

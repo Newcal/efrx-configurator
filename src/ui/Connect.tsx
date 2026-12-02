@@ -6,6 +6,7 @@ import { WebSerialTransport, WebSocketTransport, webSerialSupported } from '../l
 import { IconInfo, IconPlug, IconWarn } from './icons';
 import marks from '../assets/marks.webp';
 import { BugButton } from './BugReport';
+import { openWhatsNew } from './WhatsNew';
 
 const BAUDS = [115200, 57600, 921600, 460800, 230400, 38400];
 
@@ -101,7 +102,7 @@ export function Connect({ offlineReady, installPrompt }: { offlineReady: boolean
       <footer>
         <span class="row"><span class={`dot ${offlineReady ? 'ok' : ''}`} />{offlineReady ? 'Works offline' : 'Online'}</span>
         {installPrompt && <button class="btn small outline" type="button" onClick={installPrompt}>Install app</button>}
-        <span class="row" style={{ gap: '8px' }}><BugButton /><span class="mono">v{__APP_VERSION__}</span></span>
+        <span class="row" style={{ gap: '8px' }}><BugButton /><button type="button" class="linklike mono" onClick={openWhatsNew} title="What's new">v{__APP_VERSION__} · what's new</button></span>
       </footer>
     </div>
   );

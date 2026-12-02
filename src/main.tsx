@@ -5,8 +5,10 @@ import { vehicle } from './vehicle/vehicle';
 import { edits } from './ui/edits';
 import { UpdateToast, watchForUpdates } from './ui/UpdateToast';
 import { BugDialog, startBugRecorder } from './ui/BugReport';
+import { WhatsNew, checkWhatsNew } from './ui/WhatsNew';
 
 startBugRecorder();
+checkWhatsNew();
 import './styles.css';
 
 interface BeforeInstallPromptEvent extends Event { prompt: () => Promise<void> }
@@ -49,6 +51,7 @@ function Root() {
       <App offlineReady={offlineReady} installPrompt={install ? () => { void install.prompt(); setInstall(null); } : null} />
       <UpdateToast />
       <BugDialog />
+      <WhatsNew />
     </>
   );
 }

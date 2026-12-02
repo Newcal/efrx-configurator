@@ -370,3 +370,12 @@ input.out-of-range { border-color: var(--yellow); }
 .calnow { position: absolute; top: -1px; bottom: -1px; width: 3px; margin-left: -1px; background: var(--accent); border-radius: 2px; }
 .chtable td { vertical-align: middle; }
 .chtable input.changed { border-color: var(--yellow); }
+
+/* What's new */
+.whatsnew { max-width: 560px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+.wn-list { overflow-y: auto; display: grid; gap: 14px; padding-right: 4px; }
+.wn-head { display: flex; gap: 10px; align-items: baseline; font-size: 13px; }
+.wn-head .mono { color: var(--accent); font-weight: 700; }
+.wn-list ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; color: var(--text-2); }
+.update-notes { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-2); display: grid; gap: 2px; }
+.linklike { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }

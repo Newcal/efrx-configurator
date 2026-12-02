@@ -5,6 +5,7 @@ import { vehicle } from '../vehicle/vehicle';
 /** The installed new service worker, waiting for the user to accept the update. */
 export const waitingWorker = signal<ServiceWorker | null>(null);
 export const newVersion = signal('');
+const newItems = signal<string[]>([]);
 const dismissed = signal(false);
 
 let reloading = false;
@@ -18,8 +19,9 @@ export function watchForUpdates(reg: ServiceWorkerRegistration): void {
     dismissed.value = false;
     try {
       const r = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
-      const v = (await r.json()).version as string;
-      if (v && v !== __APP_VERSION__) newVersion.value = v;
+      const j = await r.json() as { version?: string; items?: string[] };
+      const v = j.version ?? '';
+      if (v && v !== __APP_VERSION__) { newVersion.value = v; newItems.value = j.items ?? []; }
     } catch { /* offline: show the prompt without a number */ }
   };
   if (reg.waiting && navigator.serviceWorker.controller) void found(reg.waiting);
@@ -61,6 +63,7 @@ export function UpdateToast() {
           {newVersion.value ? `EFRX Configurator ${newVersion.value} is ready (you have ${__APP_VERSION__}).` : 'A new version of EFRX Configurator is ready.'}
           {asking && ' Updating disconnects the vehicle. Unsaved parameter changes are lost.'}
         </div>
+        {newItems.value.length > 0 && <ul class="update-notes">{newItems.value.map(i => <li>{i}</li>)}</ul>}
         <div class="row" style={{ gap: '8px', marginTop: '10px' }}>
           {asking ? (
             <>

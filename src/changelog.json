@@ -1,0 +1,85 @@
+[
+  {
+    "version": "0.6.1",
+    "date": "2 Dec 2026",
+    "items": [
+      "What's new window after each update (also from the version in the footer)",
+      "The update prompt lists what the new version brings"
+    ]
+  },
+  {
+    "version": "0.6.0",
+    "date": "2 Dec 2026",
+    "items": [
+      "EFRX GCS for SIYI remotes is built from this project and has this configurator inside (engineer mode, menu > EFRX Configurator)"
+    ]
+  },
+  {
+    "version": "0.5.5",
+    "date": "2 Dec 2026",
+    "items": [
+      "Downloaded logs are saved to Downloads; View jumps to the log viewer"
+    ]
+  },
+  {
+    "version": "0.5.4",
+    "date": "2 Dec 2026",
+    "items": [
+      "Coaxial frames (OctaQuad, Y6): top and bottom motors side by side, all clickable"
+    ]
+  },
+  {
+    "version": "0.5.3",
+    "date": "1 Dec 2026",
+    "items": [
+      "Radio (RC) tab: radio calibration, reversing, deadzones, switch functions"
+    ]
+  },
+  {
+    "version": "0.5.2",
+    "date": "1 Dec 2026",
+    "items": [
+      "Accel calibration result no longer reopens after Done",
+      "Bug button: report a problem with the steps that led to it"
+    ]
+  },
+  {
+    "version": "0.5.1",
+    "date": "1 Dec 2026",
+    "items": [
+      "Firmware: board detected automatically, one click update, reconnects after flashing"
+    ]
+  },
+  {
+    "version": "0.5.0",
+    "date": "1 Dec 2026",
+    "items": [
+      "Update available prompt for the app",
+      "Outdated firmware notice on connect",
+      "Firmware downloads from the EFRX mirror"
+    ]
+  },
+  {
+    "version": "0.4.1",
+    "date": "1 Dec 2026",
+    "items": [
+      "Motors follows the frame picked on the Frame tab; save bar no longer covers the page"
+    ]
+  },
+  {
+    "version": "0.4.0",
+    "date": "1 Dec 2026",
+    "items": [
+      "Firmware tab: flash ArduPilot over USB",
+      "ESC calibration on the Motors tab",
+      "Parameters: description, units and range for every parameter"
+    ]
+  },
+  {
+    "version": "0.3.0",
+    "date": "1 Dec 2026",
+    "items": [
+      "PID Tuning, Logs and Missions tabs"
+    ]
+  }
+]

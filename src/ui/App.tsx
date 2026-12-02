@@ -24,6 +24,7 @@ import { Missions } from './tabs/Missions';
 import { Firmware, FirmwareStandalone, firmwareBusy } from './tabs/Firmware';
 import { FirmwareNotice } from './FirmwareNotice';
 import { BugButton } from './BugReport';
+import { openWhatsNew } from './WhatsNew';
 import { corr, stopCorrections } from '../gnss/corrections';
 import { loadParamMeta } from '../vehicle/paramMeta';
 import fish from '../assets/fish.webp';
@@ -141,7 +142,10 @@ export function App({ offlineReady, installPrompt }: { offlineReady: boolean; in
 
       <footer class="status">
         <span>MAVLink · SYSID {v.sysid.value || '?'} · rx {stats.frames} · lost {stats.lost}{stats.crcErrors ? ` · crc ${stats.crcErrors}` : ''}</span>
-        <span>EFRX Configurator {__APP_VERSION__}{offlineReady ? ' · offline ready' : ''}</span>
+        <span>
+          <button type="button" class="linklike" onClick={openWhatsNew} title="What's new">EFRX Configurator {__APP_VERSION__}</button>
+          {offlineReady ? ' · offline ready' : ''}
+        </span>
       </footer>
     </>
   );
