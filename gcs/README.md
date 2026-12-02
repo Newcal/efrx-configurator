@@ -36,6 +36,9 @@ with **Update** and **Not now** (asks again at the next app start). Update downl
 and opens Android's installer; the app restarts on the new version with its settings, PIN and links kept.
 The button is disabled while the aircraft is armed.
 
+- After the update installs, the first start shows a **What's new** window with the notes of that build (once).
+  Anyone can open it again from the menu: **What's new**. Write the notes when starting the workflow, items
+  separated by `|`, e.g. `Telemetry only customer mode | Faster video start | EFRX Configurator 0.6.0`.
 - The first time, Android asks to allow EFRX-GCS to install apps (Settings screen opens). Allow it, come back, tap Update.
 - Updates come from the latest GitHub release of this repo (`efrx-gcs.json` + `EFRX-GCS.apk`), created by the
   workflow when **publish** is ticked. Builds are only published when the release keystore secrets are set,

@@ -87,6 +87,17 @@ qt_add_resources(${CMAKE_PROJECT_NAME} efrx_configurator
     FILES "${EFRX_CONFIGURATOR_HTML}"
 )
 
+# Version and release notes of this build, shown in the "What's new" window (written by the workflow)
+set(EFRX_RELEASE_JSON "${CMAKE_CURRENT_SOURCE_DIR}/res/release/release.json")
+if(NOT EXISTS "${EFRX_RELEASE_JSON}")
+    file(WRITE "${EFRX_RELEASE_JSON}" "{\"notes\": \"\", \"date\": \"\"}")
+endif()
+qt_add_resources(${CMAKE_PROJECT_NAME} efrx_release
+    PREFIX "/efrx/release"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/res/release"
+    FILES "${EFRX_RELEASE_JSON}"
+)
+
 # ============================================================================
 # Plugin sources and definitions
 # ============================================================================

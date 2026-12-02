@@ -8,6 +8,7 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QUrl>
 #include <QtGui/QDesktopServices>
@@ -26,6 +27,7 @@ namespace {
 
 constexpr int kFirstCheckMs = 15 * 1000;
 constexpr int kCheckEveryMs = 6 * 60 * 60 * 1000;
+constexpr const char *kLastSeenKey = "EFRX/lastSeenBuild";
 
 } // namespace
 
@@ -33,6 +35,19 @@ EfrxUpdater::EfrxUpdater(QObject *parent)
     : QObject(parent)
     , _nam(new QNetworkAccessManager(this))
 {
+    QFile release(QStringLiteral(":/efrx/release/release.json"));
+    if (release.open(QIODevice::ReadOnly)) {
+        const QJsonObject json = QJsonDocument::fromJson(release.readAll()).object();
+        _releaseNotes = json.value(QStringLiteral("notes")).toString();
+        _releaseDate = json.value(QStringLiteral("date")).toString();
+    }
+    // First start on a new build: show what changed, once
+    QSettings settings;
+    const int lastSeen = settings.value(QLatin1String(kLastSeenKey), 0).toInt();
+    if ((EFRX_BUILD_NUMBER > 0) && (lastSeen < EFRX_BUILD_NUMBER) && !_releaseNotes.isEmpty()) {
+        _whatsNewVisible = true;
+    }
+
     _timer.setSingleShot(true);
     (void) connect(&_timer, &QTimer::timeout, this, [this]() {
         check();
@@ -90,6 +105,19 @@ void EfrxUpdater::_manifestDone(QNetworkReply *reply)
     _available = true;
     _declined = false;
     qCDebug(EfrxUpdaterLog) << "Update available:" << _version << "build" << _build;
+    emit changed();
+}
+
+void EfrxUpdater::showWhatsNew()
+{
+    _whatsNewVisible = true;
+    emit changed();
+}
+
+void EfrxUpdater::closeWhatsNew()
+{
+    _whatsNewVisible = false;
+    QSettings().setValue(QLatin1String(kLastSeenKey), EFRX_BUILD_NUMBER);
     emit changed();
 }
 

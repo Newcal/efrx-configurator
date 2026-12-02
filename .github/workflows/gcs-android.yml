@@ -21,7 +21,7 @@ on:
         type: boolean
         default: true
       notes:
-        description: 'What is new, shown in the update prompt'
+        description: 'What is new, shown in the update prompt and the What''s new window. Separate items with |'
         type: string
         default: ''
   push:
@@ -81,6 +81,8 @@ jobs:
 
       - name: Apply EFRX overlay and patches
         shell: bash
+        env:
+          NOTES_INPUT: ${{ inputs.notes }}
         run: |
           cp -r efrx/gcs/custom ./custom
           mkdir -p custom/res/configurator
@@ -91,6 +93,20 @@ jobs:
           done
           echo "EFRX_FLIGHT_ARG=${{ inputs.customer_flight_controls == true && '-DEFRX_CUSTOMER_FLIGHT_CONTROLS=ON' || '' }}" >> "$GITHUB_ENV"
           echo "EFRX_CFG_VERSION=$(node -p "require('./efrx/package.json').version")" >> "$GITHUB_ENV"
+          # Release notes for the What's new window and the update prompt: items separated by | become bullet lines
+          mkdir -p custom/res/release
+          python3 - <<'PY'
+          import json, os, time
+          raw = os.environ.get("NOTES_INPUT", "").strip()
+          version = json.load(open("efrx/package.json"))["version"]
+          items = [i.strip() for i in raw.split("|") if i.strip()]
+          if not items:
+              items = [f"EFRX Configurator {version} bundled (engineer mode)"]
+          notes = "\n".join("• " + i for i in items)
+          json.dump({"notes": notes, "date": time.strftime("%d %b %Y"), "version": version},
+                    open("custom/res/release/release.json", "w"), ensure_ascii=False)
+          open(os.environ["GITHUB_ENV"], "a").write("EFRX_NOTES<<EOF_NOTES\n" + notes + "\nEOF_NOTES\n")
+          PY
           # Keep the QGC source tree clean (node_modules would otherwise sit inside it)
           rm -rf efrx
 
@@ -198,7 +214,6 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          NOTES: ${{ inputs.notes }}
           RUN: ${{ github.run_number }}
           REPO: ${{ github.repository }}
         run: |
@@ -213,12 +228,12 @@ jobs:
               "version": os.environ["EFRX_CFG_VERSION"],
               "apk": os.environ["URL"],
               "sha256": os.environ["SHA"],
-              "notes": os.environ.get("NOTES", ""),
+              "notes": os.environ.get("EFRX_NOTES", ""),
           }, open("efrx-gcs.json", "w"))
           PY
           gh release create "$TAG" "$APK" efrx-gcs.json -R "$REPO" --latest \
             --title "EFRX GCS $EFRX_CFG_VERSION (build $RUN)" \
-            --notes "${NOTES:-EFRX GCS build $RUN with EFRX Configurator $EFRX_CFG_VERSION.}"
+            --notes "$EFRX_NOTES"
           echo "Download: https://github.com/$REPO/releases/latest/download/EFRX-GCS.apk" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Test download (not pushed to devices)

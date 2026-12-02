@@ -104,6 +104,19 @@ ToolIndicatorPage {
             }
 
             SubMenuButton {
+                objectName: "toolbar_efrxWhatsNew"
+                implicitHeight: root._toolButtonHeight
+                Layout.fillWidth: true
+                text: qsTr("What's new")
+                imageResource: "/InstrumentValueIcons/information-outline.svg"
+                visible: root._corePlugin.updater && root._corePlugin.updater.releaseNotes !== ""
+                onClicked: {
+                    mainWindow.closeIndicatorDrawer()
+                    root._corePlugin.updater.showWhatsNew()
+                }
+            }
+
+            SubMenuButton {
                 objectName: "toolbar_efrxConfigurator"
                 implicitHeight: root._toolButtonHeight
                 Layout.fillWidth: true

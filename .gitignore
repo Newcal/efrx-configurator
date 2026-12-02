@@ -2,3 +2,5 @@ node_modules
 dist
 dist-single
 dist-embed
+gcs/custom/res/configurator/
+gcs/custom/res/release/

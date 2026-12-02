@@ -21,6 +21,9 @@ class EfrxUpdater : public QObject
     Q_PROPERTY(QString currentVersion READ currentVersion CONSTANT)
     Q_PROPERTY(int progress READ progress NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
+    Q_PROPERTY(QString releaseNotes READ releaseNotes CONSTANT)
+    Q_PROPERTY(QString releaseDate READ releaseDate CONSTANT)
+    Q_PROPERTY(bool whatsNewVisible READ whatsNewVisible NOTIFY changed)
 
 public:
     explicit EfrxUpdater(QObject *parent = nullptr);
@@ -32,6 +35,14 @@ public:
     /// -1 idle, 0 to 100 while downloading
     int progress() const { return _progress; }
     QString status() const { return _status; }
+    /// Notes of the installed build, from release.json bundled by the workflow
+    QString releaseNotes() const { return _releaseNotes; }
+    QString releaseDate() const { return _releaseDate; }
+    /// True once after an update installs: the "What's new" window
+    bool whatsNewVisible() const { return _whatsNewVisible; }
+
+    Q_INVOKABLE void showWhatsNew();
+    Q_INVOKABLE void closeWhatsNew();
 
     Q_INVOKABLE void check();
     Q_INVOKABLE void accept();
@@ -59,4 +70,7 @@ private:
     QString _apkUrl;
     QString _sha256;
     QString _status;
+    QString _releaseNotes;
+    QString _releaseDate;
+    bool _whatsNewVisible = false;
 };
