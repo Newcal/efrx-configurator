@@ -16,12 +16,21 @@ on:
         description: 'Customers can arm, take off, land, RTL and change modes (off = telemetry only)'
         type: boolean
         default: false
+      publish:
+        description: 'Push this build to every EFRX GCS (asks users Yes / Not now). Needs the release keystore secrets.'
+        type: boolean
+        default: true
+      notes:
+        description: 'What is new, shown in the update prompt'
+        type: string
+        default: ''
   push:
     tags:
       - 'gcs-v*'
 
 permissions:
-  contents: read
+  # Publishing the update creates a GitHub release with the APK
+  contents: write
 
 concurrency:
   group: efrx-gcs-android-${{ github.ref }}
@@ -147,6 +156,8 @@ jobs:
             -DQT_ANDROID_SIGN_APK=ON
             ${{ env.EFRX_PIN_ARG }}
             ${{ env.EFRX_FLIGHT_ARG }}
+            -DEFRX_BUILD_NUMBER=${{ github.run_number }}
+            -DEFRX_GCS_VERSION=${{ env.EFRX_CFG_VERSION }}
 
       - name: Build
         timeout-minutes: 90
@@ -181,3 +192,35 @@ jobs:
             ${{ runner.temp }}/build/CMakeFiles/CMakeConfigureLog.yaml
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Publish update to every EFRX GCS
+        if: (github.event_name == 'push' || inputs.publish) && env.HAS_KEYSTORE == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+          RUN: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          APK="$RUNNER_TEMP/build/EFRX-GCS.apk"
+          TAG="gcs-b$RUN"
+          export SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          export URL="https://github.com/$REPO/releases/download/$TAG/EFRX-GCS.apk"
+          python3 - <<'PY'
+          import json, os
+          json.dump({
+              "build": int(os.environ["RUN"]),
+              "version": os.environ["EFRX_CFG_VERSION"],
+              "apk": os.environ["URL"],
+              "sha256": os.environ["SHA"],
+              "notes": os.environ.get("NOTES", ""),
+          }, open("efrx-gcs.json", "w"))
+          PY
+          gh release create "$TAG" "$APK" efrx-gcs.json -R "$REPO" --latest \
+            --title "EFRX GCS $EFRX_CFG_VERSION (build $RUN)" \
+            --notes "${NOTES:-EFRX GCS build $RUN with EFRX Configurator $EFRX_CFG_VERSION.}"
+
+      - name: Not published
+        if: (github.event_name == 'push' || inputs.publish) && env.HAS_KEYSTORE != 'true'
+        shell: bash
+        run: echo "::warning::Not pushed to devices - add EFRX_KEYSTORE_BASE64 and EFRX_KEYSTORE_PASSWORD first. Updates must be signed with the same key as the installed app."

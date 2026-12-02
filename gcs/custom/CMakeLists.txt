@@ -23,6 +23,8 @@ if(ANDROID)
 
         set(QGC_ANDROID_PACKAGE_SOURCE_DIR "${FINAL_ANDROID_DIR}")
         set(QGC_ANDROID_PACKAGE_SOURCE_DIR "${FINAL_ANDROID_DIR}" PARENT_SCOPE)
+        # Pushed updates open Android's package installer
+        qt_add_android_permission(${CMAKE_PROJECT_NAME} NAME android.permission.REQUEST_INSTALL_PACKAGES)
         message(STATUS "QGC: EFRX Android package template: ${QGC_ANDROID_PACKAGE_SOURCE_DIR}")
     endif()
 endif()
@@ -57,12 +59,16 @@ set(EFRX_QML_OVERRIDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/res/qml")
 set(EFRX_QML_FILES
     "${EFRX_QML_OVERRIDE_DIR}/QGroundControl/Toolbar/SelectViewDropdown.qml"
     "${EFRX_QML_OVERRIDE_DIR}/EFRX/EngineerLock.qml"
+    "${EFRX_QML_OVERRIDE_DIR}/EFRX/UpdatePrompt.qml"
 )
 set_source_files_properties("${EFRX_QML_OVERRIDE_DIR}/QGroundControl/Toolbar/SelectViewDropdown.qml"
     PROPERTIES QT_RESOURCE_ALIAS "QGroundControl/Toolbar/SelectViewDropdown.qml"
 )
 set_source_files_properties("${EFRX_QML_OVERRIDE_DIR}/EFRX/EngineerLock.qml"
     PROPERTIES QT_RESOURCE_ALIAS "EFRX/EngineerLock.qml"
+)
+set_source_files_properties("${EFRX_QML_OVERRIDE_DIR}/EFRX/UpdatePrompt.qml"
+    PROPERTIES QT_RESOURCE_ALIAS "EFRX/UpdatePrompt.qml"
 )
 qt_add_resources(${CMAKE_PROJECT_NAME} efrx_qml
     PREFIX "/Custom/qml"
@@ -86,6 +92,8 @@ qt_add_resources(${CMAKE_PROJECT_NAME} efrx_configurator
 # ============================================================================
 
 set(CUSTOM_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxUpdater.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxUpdater.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxBridge.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxBridge.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxPlugin.cc
@@ -104,6 +112,9 @@ set(_efrx_definitions
     CUSTOMCLASS=EfrxPlugin
     EFRX_DEFAULT_PIN_SHA256="${EFRX_DEFAULT_PIN_SHA256}"
     EFRX_DEFAULT_RTSP_URL="${EFRX_DEFAULT_RTSP_URL}"
+    EFRX_UPDATE_URL="${EFRX_UPDATE_URL}"
+    EFRX_GCS_VERSION="${EFRX_GCS_VERSION}"
+    EFRX_BUILD_NUMBER=${EFRX_BUILD_NUMBER}
 )
 if(EFRX_CUSTOMER_PLAN_VIEW)
     list(APPEND _efrx_definitions EFRX_CUSTOMER_PLAN_VIEW)
@@ -117,5 +128,6 @@ set(CUSTOM_QT_COMPONENTS
     Core
     Gui
     Network
+    Quick
     PARENT_SCOPE
 )

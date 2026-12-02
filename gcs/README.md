@@ -28,6 +28,19 @@ Elk Fish Robotics customer ground station for SIYI Android remotes, built on QGr
 - EFRX dark theme from the Elk Fish Robotics logo, EFR fish launcher icon.
 - Package `au.com.elkfishrobotics.efrxgcs`, so it installs next to SIYI's own QGC.
 
+## Pushed updates
+
+Every remote with EFRX GCS checks for a new build 15 s after start, then every 6 h, when it has internet.
+If there is one, customers and engineers get a prompt: "EFRX GCS update available. Version x is ready. Update now?"
+with **Update** and **Not now** (asks again at the next app start). Update downloads the APK, checks its SHA-256
+and opens Android's installer; the app restarts on the new version with its settings, PIN and links kept.
+The button is disabled while the aircraft is armed.
+
+- The first time, Android asks to allow EFRX-GCS to install apps (Settings screen opens). Allow it, come back, tap Update.
+- Updates come from the latest GitHub release of this repo (`efrx-gcs.json` + `EFRX-GCS.apk`), created by the
+  workflow when **publish** is ticked. Builds are only published when the release keystore secrets are set,
+  because Android only installs an update signed with the same key as the installed app.
+
 ## Build the APK (GitHub Actions)
 
 Everything lives in this repository: `gcs/custom` (overlay), `gcs/patches` (customer mode patches to QGC),
@@ -44,6 +57,7 @@ builds the configurator with `npm run build:embed`, bundles it, applies the over
      base64 -w0 efrx.keystore > efrx.keystore.b64   # paste this file's content into the secret
      ```
 2. Actions > **EFRX GCS Android** > Run workflow (or push a `gcs-v*` tag). About 40 to 60 min.
+   Tick **publish** to push it to every remote, and write what is new in **notes** (shown in the prompt).
 3. Download the `EFRX-GCS-android-cfg<version>` artifact. It contains `EFRX-GCS.apk` (arm64 and armv7).
 
 To ship a new configurator version in the APK, run the workflow again after the configurator change is pushed.

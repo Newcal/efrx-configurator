@@ -1,5 +1,6 @@
 #include "EfrxPlugin.h"
 #include "EfrxBridge.h"
+#include "EfrxUpdater.h"
 
 #include "QGCLoggingCategory.h"
 #include "QGCPalette.h"
@@ -14,6 +15,9 @@
 #include <QtCore/QUrl>
 #include <QtGui/QDesktopServices>
 #include <QtQml/QQmlApplicationEngine>
+#include <QtQml/QQmlComponent>
+#include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
 
 QGC_LOGGING_CATEGORY(EfrxLog, "Custom.EfrxPlugin")
 
@@ -68,6 +72,7 @@ EfrxPlugin::EfrxPlugin(QObject *parent)
     : QGCCorePlugin(parent)
     , _options(new EfrxOptions(this, this))
     , _bridge(new EfrxBridge(this))
+    , _updater(new EfrxUpdater(this))
 {
     _showAdvancedUI = false;
 }
@@ -93,6 +98,11 @@ bool EfrxPlugin::customerFlightControls() const
 #else
     return false;
 #endif
+}
+
+QObject *EfrxPlugin::updater() const
+{
+    return _updater;
 }
 
 QString EfrxPlugin::configuratorUrl() const
@@ -281,6 +291,29 @@ QQmlApplicationEngine *EfrxPlugin::createQmlApplicationEngine(QObject *parent)
     _urlInterceptor = new EfrxUrlInterceptor(this);
     _qmlEngine->addUrlInterceptor(_urlInterceptor);
     return _qmlEngine;
+}
+
+void EfrxPlugin::createRootWindow(QQmlApplicationEngine *qmlEngine)
+{
+    QGCCorePlugin::createRootWindow(qmlEngine);
+
+    // The update prompt sits over every view of the main window
+    const QList<QObject *> roots = qmlEngine->rootObjects();
+    QQuickWindow *window = roots.isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(roots.first());
+    if (!window) {
+        qCWarning(EfrxLog) << "No main window for the update prompt";
+        return;
+    }
+    QQmlComponent component(qmlEngine, QUrl(QStringLiteral("qrc:/Custom/qml/EFRX/UpdatePrompt.qml")));
+    QObject *object = component.create(qmlEngine->rootContext());
+    QQuickItem *item = qobject_cast<QQuickItem *>(object);
+    if (!item) {
+        qCWarning(EfrxLog) << "Update prompt failed to load:" << component.errorString();
+        delete object;
+        return;
+    }
+    item->setParent(window);
+    item->setParentItem(window->contentItem());
 }
 
 void EfrxPlugin::destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine)

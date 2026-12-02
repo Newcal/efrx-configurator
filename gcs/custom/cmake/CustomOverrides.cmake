@@ -30,3 +30,12 @@ option(EFRX_CUSTOMER_FLIGHT_CONTROLS "Customers can command the vehicle" OFF)
 
 # Default video for SIYI cameras (A8 mini, ZR10, ZR30, ZT30 and similar) on their default IP.
 set(EFRX_DEFAULT_RTSP_URL "rtsp://192.168.144.25:8554/main.264" CACHE STRING "Default RTSP video URL")
+
+# ----------------------------------------------------------------------------
+# Pushed updates
+# ----------------------------------------------------------------------------
+# efrx-gcs.json of the latest GitHub release: {"build": N, "version": "...", "apk": "<url>", "sha256": "...", "notes": "..."}.
+# Empty turns update checks off. The workflow sets the build number and version.
+set(EFRX_UPDATE_URL "https://github.com/Newcal/efrx-configurator/releases/latest/download/efrx-gcs.json" CACHE STRING "Update manifest URL")
+set(EFRX_BUILD_NUMBER "0" CACHE STRING "Build number compared with the manifest")
+set(EFRX_GCS_VERSION "dev" CACHE STRING "Version shown to users")

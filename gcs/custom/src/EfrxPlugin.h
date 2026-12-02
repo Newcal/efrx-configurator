@@ -7,6 +7,7 @@
 #include "QGCOptions.h"
 
 class EfrxBridge;
+class EfrxUpdater;
 class EfrxPlugin;
 class QQmlApplicationEngine;
 
@@ -38,6 +39,7 @@ class EfrxPlugin : public QGCCorePlugin
     Q_PROPERTY(bool customerCanPlan READ customerCanPlan CONSTANT)
     Q_PROPERTY(bool customerFlightControls READ customerFlightControls CONSTANT)
     Q_PROPERTY(QString configuratorUrl READ configuratorUrl CONSTANT)
+    Q_PROPERTY(QObject *updater READ updater CONSTANT)
     Q_PROPERTY(int lockoutSecondsRemaining READ lockoutSecondsRemaining NOTIFY lockoutChanged)
 
 public:
@@ -50,6 +52,7 @@ public:
     /// False (default): customers get telemetry, video and map only, no vehicle commands
     bool customerFlightControls() const;
     QString configuratorUrl() const;
+    QObject *updater() const;
     int lockoutSecondsRemaining() const;
 
     /// @return true and unlocks engineer mode if the PIN matches
@@ -68,6 +71,7 @@ public:
     void paletteOverride(const QString &colorName, QGCPalette::PaletteColorInfo_t &colorInfo) final;
     QQmlApplicationEngine *createQmlApplicationEngine(QObject *parent) final;
     void destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine) final;
+    void createRootWindow(QQmlApplicationEngine *qmlEngine) final;
     QString showAdvancedUIMessage() const final;
     bool mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message) final;
 
@@ -83,6 +87,7 @@ private:
 
     EfrxOptions *_options = nullptr;
     EfrxBridge *_bridge = nullptr;
+    EfrxUpdater *_updater = nullptr;
     QQmlApplicationEngine *_qmlEngine = nullptr;
     class EfrxUrlInterceptor *_urlInterceptor = nullptr;
     bool _engineerUnlocked = false;
