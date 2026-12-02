@@ -1,6 +1,6 @@
 {
   "name": "efrx-configurator",
-  "version": "0.5.5",
+  "version": "0.6.0",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -13,7 +13,8 @@
     "gen:frames": "python3 tools/gen_frames.py ../ardupilot/libraries/AP_Motors src/vehicle/frames.gen.ts",
     "test:ntrip": "bash test/run_ntrip.sh",
     "gen:boards": "python3 tools/gen_boards.py ../ardupilot > src/firmware/boards.gen.ts",
-    "gen:params": "python3 tools/gen_params.py ../pm > src/vehicle/paramMeta.gen.json"
+    "gen:params": "python3 tools/gen_params.py ../pm > src/vehicle/paramMeta.gen.json",
+    "build:embed": "vite build --mode embed"
   },
   "keywords": [],
   "author": "",

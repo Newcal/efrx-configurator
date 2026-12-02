@@ -1,0 +1,79 @@
+# EFRX GCS
+
+Elk Fish Robotics customer ground station for SIYI Android remotes, built on QGroundControl.
+
+## What it does
+
+**Customer mode** (default on every launch): telemetry only
+- Fly view: live video and map, with the small window in the corner to swap them (tap it), telemetry values,
+  instruments, flight mode and arming state shown read only, camera and gimbal controls.
+- No vehicle commands: no arm or disarm, takeoff, land, RTL, pause, flight mode change, map go to, orbit or ROI.
+  Build with `customer_flight_controls` ticked (or `-DEFRX_CUSTOMER_FLIGHT_CONTROLS=ON`) to give these back.
+- Plan, Vehicle Configuration, Analyze, Application Settings and Firmware are hidden.
+- Any path into those pages (toolbar indicators, prompts) shows the engineer PIN page instead.
+
+**Engineer mode**
+- Open the menu (logo top left), then long press the "EFRX GCS Version" text. On desktop, Shift+click it.
+- Enter the PIN. Everything unlocks until you tap **Lock** or the app restarts.
+- **EFRX Configurator** in the menu opens the configurator bundled in the APK (same version as the team link
+  at build time) in the remote's browser at http://127.0.0.1:5761/. It shares EFRX GCS's link to the aircraft
+  through a local WebSocket bridge, so keep EFRX GCS running in engineer mode. Nothing to install, works offline.
+  The bridge listens on the remote itself only (127.0.0.1) and stops when you Lock. Firmware flashing is not
+  available there (no USB to the flight controller); use the team link on a laptop for that.
+- **Engineer PIN** in the menu changes the PIN on that remote.
+- 5 wrong PINs lock the keypad for 60 s, doubling each further miss up to 15 min.
+
+**Defaults**
+- Video: RTSP `rtsp://192.168.144.25:8554/main.264` (SIYI camera default IP).
+- EFRX dark theme from the Elk Fish Robotics logo, EFR fish launcher icon.
+- Package `au.com.elkfishrobotics.efrxgcs`, so it installs next to SIYI's own QGC.
+
+## Build the APK (GitHub Actions)
+
+Everything lives in this repository: `gcs/custom` (overlay), `gcs/patches` (customer mode patches to QGC),
+`.github/workflows/gcs-android.yml`. The workflow checks out QGroundControl at the pinned commit (`QGC_REF`),
+builds the configurator with `npm run build:embed`, bundles it, applies the overlay and builds the APK.
+
+1. Add repository secrets (Settings > Secrets and variables > Actions):
+   - `EFRX_DEFAULT_PIN`: the engineer PIN, 4 to 12 digits. Without it the build uses the public default.
+   - `EFRX_KEYSTORE_BASE64` and `EFRX_KEYSTORE_PASSWORD`: a release keystore, so every new APK
+     installs over the old one and keeps its settings. Create it once and keep a backup:
+     ```bash
+     keytool -genkeypair -v -keystore efrx.keystore -alias efrx -keyalg RSA -keysize 4096 \
+       -validity 10000 -dname "CN=Elk Fish Robotics, O=Elk Fish Robotics, L=Fremantle, C=AU"
+     base64 -w0 efrx.keystore > efrx.keystore.b64   # paste this file's content into the secret
+     ```
+2. Actions > **EFRX GCS Android** > Run workflow (or push a `gcs-v*` tag). About 40 to 60 min.
+3. Download the `EFRX-GCS-android-cfg<version>` artifact. It contains `EFRX-GCS.apk` (arm64 and armv7).
+
+To ship a new configurator version in the APK, run the workflow again after the configurator change is pushed.
+
+## Install on the SIYI remote
+
+```bash
+adb install -r EFRX-GCS.apk
+```
+Or copy the APK to the remote over USB and open it with the file manager.
+
+## Handover checklist
+
+1. Unlock engineer mode.
+2. Application Settings > Comm Links: set the SIYI datalink connection the remote uses
+   (check the remote's manual or SIYI's own QGC settings). Tick Automatically Connect on Start.
+3. Application Settings > Video: confirm the RTSP URL matches the camera.
+4. Check units, map provider and offline map tiles for the customer site.
+5. Lock. The settings stay; only the menus are locked.
+6. Optional: turn on Android screen pinning (Settings > Security > App pinning) and pin EFRX GCS,
+   so the customer cannot leave the app without the device PIN.
+
+## Notes
+
+- The PIN locks the app UI only. It does not stop someone plugging another GCS into the aircraft.
+- `gcs/patches/0001-efrx-customer-telemetry-only.patch` guards the command controls in four upstream QML files.
+  When moving `QGC_REF`, re-check that it applies (`git apply --check`).
+- `custom/res/qml/QGroundControl/Toolbar/SelectViewDropdown.qml` is a copy of the upstream file
+  with the EFRX changes. When updating QGC, diff it against `src/Toolbar/SelectViewDropdown.qml`.
+- Build options in `custom/cmake/CustomOverrides.cmake`: `EFRX_CUSTOMER_PLAN_VIEW` (let customers
+  use Plan), `EFRX_CUSTOMER_FLIGHT_CONTROLS`, `EFRX_DEFAULT_RTSP_URL`.
+- Licence: QGroundControl is dual licensed Apache 2.0 or GPLv3. Under Apache 2.0 the build can be
+  distributed closed source; keep QGC's licence and notice files.

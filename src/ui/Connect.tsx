@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { vehicle } from '../vehicle/vehicle';
 import { DemoTransport } from '../link/demo';
 import { setDemoMode } from '../gnss/corrections';
-import { WebSerialTransport, webSerialSupported } from '../link/transport';
+import { WebSerialTransport, WebSocketTransport, webSerialSupported } from '../link/transport';
 import { IconInfo, IconPlug, IconWarn } from './icons';
 import marks from '../assets/marks.webp';
 import { BugButton } from './BugReport';
@@ -17,8 +17,11 @@ export function Connect({ offlineReady, installPrompt }: { offlineReady: boolean
   const serial = webSerialSupported();
 
   useEffect(() => { void WebSerialTransport.known().then(setKnown).catch(() => setKnown([])); }, []);
+  // Served by EFRX GCS: connect straight away through its link to the vehicle
+  const gcsLink = () => new WebSocketTransport(`ws://${location.host || '127.0.0.1:5761'}/mavlink`, 'EFRX GCS link');
+  useEffect(() => { if (__EMBED__ && !vehicle.connected.value) void open(async () => gcsLink()); }, []);
 
-  const open = async (make: () => Promise<WebSerialTransport | DemoTransport>) => {
+  const open = async (make: () => Promise<WebSerialTransport | DemoTransport | WebSocketTransport>) => {
     setBusy(true);
     setError('');
     try {
@@ -46,7 +49,14 @@ export function Connect({ offlineReady, installPrompt }: { offlineReady: boolean
       </div>
 
       <section class="card" aria-label="Connect">
-        {serial ? (
+        {__EMBED__ ? (
+          <>
+            <p style={{ margin: 0, color: 'var(--text-2)', fontSize: '14px' }}>Running inside EFRX GCS. The configurator uses the remote's link to the aircraft, so keep EFRX GCS open and in engineer mode.</p>
+            <button class="btn primary cta" type="button" disabled={busy} onClick={() => open(async () => gcsLink())}>
+              <IconPlug /> {busy ? 'CONNECTING' : 'CONNECT THROUGH EFRX GCS'}
+            </button>
+          </>
+        ) : serial ? (
           <>
             <label class="field" for="baud">
               <span>BAUD RATE</span>
@@ -66,10 +76,12 @@ export function Connect({ offlineReady, installPrompt }: { offlineReady: boolean
           <span class="muted" style={{ fontSize: '12px' }}>No flight controller handy?</span>
           <button class="btn outline small" type="button" disabled={busy} onClick={() => open(async () => new DemoTransport())}>Try the demo vehicle</button>
         </div>
-        <div class="row" style={{ justifyContent: 'space-between' }}>
-          <span class="muted" style={{ fontSize: '12px' }}>New board, or stuck in the bootloader?</span>
-          <a class="btn outline small" href="#firmware" style={{ textDecoration: 'none' }}>Flash firmware</a>
-        </div>
+        {!__EMBED__ && (
+          <div class="row" style={{ justifyContent: 'space-between' }}>
+            <span class="muted" style={{ fontSize: '12px' }}>New board, or stuck in the bootloader?</span>
+            <a class="btn outline small" href="#firmware" style={{ textDecoration: 'none' }}>Flash firmware</a>
+          </div>
+        )}
       </section>
 
       {known.length > 0 && (

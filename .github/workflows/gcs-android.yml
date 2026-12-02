@@ -1,0 +1,183 @@
+name: EFRX GCS Android
+
+# Builds the EFRX GCS APK for SIYI Android remotes: QGroundControl at a pinned commit, the EFRX overlay in gcs/custom,
+# the customer patches in gcs/patches, and the EFRX Configurator served inside it in engineer mode.
+# Run it from the Actions tab (Run workflow), or push a tag like gcs-v1.0.0.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   EFRX_DEFAULT_PIN        Engineer PIN compiled into the build (4 to 12 digits). Without it the public default is used.
+#   EFRX_KEYSTORE_BASE64    base64 of the release keystore, so new APKs install over old ones and keep their settings.
+#   EFRX_KEYSTORE_PASSWORD  Password of that keystore and its key.
+
+on:
+  workflow_dispatch:
+    inputs:
+      customer_flight_controls:
+        description: 'Customers can arm, take off, land, RTL and change modes (off = telemetry only)'
+        type: boolean
+        default: false
+  push:
+    tags:
+      - 'gcs-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: efrx-gcs-android-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # QGroundControl master, 27 Nov 2026. The overlay and patches are written against this commit.
+  QGC_REF: 14f7c8c90a48f93163985f1eb5b50720a40d6944
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+
+    env:
+      BUILD_TYPE: Release
+      QT_ANDROID_ABIS: arm64-v8a;armeabi-v7a
+      HAS_KEYSTORE: ${{ secrets.EFRX_KEYSTORE_BASE64 != '' }}
+      EFRX_DEFAULT_PIN: ${{ secrets.EFRX_DEFAULT_PIN }}
+
+    steps:
+      - name: Checkout QGroundControl
+        uses: actions/checkout@v4
+        with:
+          repository: mavlink/qgroundcontrol
+          ref: ${{ env.QGC_REF }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout EFRX
+        uses: actions/checkout@v4
+        with:
+          path: efrx
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: efrx/package-lock.json
+
+      - name: Build EFRX Configurator (embedded)
+        working-directory: efrx
+        run: |
+          npm ci
+          npm run build:embed
+
+      - name: Apply EFRX overlay and patches
+        shell: bash
+        run: |
+          cp -r efrx/gcs/custom ./custom
+          mkdir -p custom/res/configurator
+          cp efrx/dist-embed/index.html custom/res/configurator/index.html
+          for p in efrx/gcs/patches/*.patch; do
+            echo "Applying $p"
+            git apply --verbose "$p"
+          done
+          echo "EFRX_FLIGHT_ARG=${{ inputs.customer_flight_controls == true && '-DEFRX_CUSTOMER_FLIGHT_CONTROLS=ON' || '' }}" >> "$GITHUB_ENV"
+          echo "EFRX_CFG_VERSION=$(node -p "require('./efrx/package.json').version")" >> "$GITHUB_ENV"
+          # Keep the QGC source tree clean (node_modules would otherwise sit inside it)
+          rm -rf efrx
+
+      - name: Build Setup (Android)
+        id: setup
+        uses: ./.github/actions/build-setup
+        with:
+          mode: android
+          qt-host: linux
+          qt-arch: linux_gcc_64
+          abis: ${{ env.QT_ANDROID_ABIS }}
+          build-type: ${{ env.BUILD_TYPE }}
+          cache-key-suffix: efrx
+
+      - name: Install host build dependencies
+        uses: ./.github/actions/install-dependencies
+        with:
+          category: core
+
+      - name: Release keystore
+        if: env.HAS_KEYSTORE == 'true'
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.EFRX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.EFRX_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/efrx.keystore"
+          {
+            echo "QT_ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/efrx.keystore"
+            echo "QT_ANDROID_KEYSTORE_ALIAS=efrx"
+            echo "QT_ANDROID_KEYSTORE_STORE_PASS=$KEYSTORE_PASS"
+            echo "QT_ANDROID_KEYSTORE_KEY_PASS=$KEYSTORE_PASS"
+          } >> "$GITHUB_ENV"
+
+      - name: Debug keystore
+        if: env.HAS_KEYSTORE != 'true'
+        shell: bash
+        run: |
+          echo "::warning::No EFRX_KEYSTORE_BASE64 secret, signing with a throwaway debug key. Each build will need an uninstall before installing."
+          python3 "${GITHUB_WORKSPACE}/tools/ci/android/android_sdk_helper.py" debug-keystore
+
+      - name: Engineer PIN
+        shell: bash
+        run: |
+          if [ -n "$EFRX_DEFAULT_PIN" ]; then
+            echo "EFRX_PIN_ARG=-DEFRX_DEFAULT_PIN=$EFRX_DEFAULT_PIN" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No EFRX_DEFAULT_PIN secret, building with the default engineer PIN."
+            echo "EFRX_PIN_ARG=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Configure
+        uses: ./.github/actions/cmake-configure
+        with:
+          preset: Android
+          use-qt-cmake: 'false'
+          extra-args: >-
+            -DCMAKE_WARN_DEPRECATED=FALSE
+            -DCMAKE_TOOLCHAIN_FILE=${{ steps.setup.outputs.target_qt_root_dir }}/lib/cmake/Qt6/qt.toolchain.cmake
+            -DCMAKE_PREFIX_PATH=${{ steps.setup.outputs.target_qt_root_dir }}
+            -DQT_ANDROID_ABIS=${{ env.QT_ANDROID_ABIS }}
+            -DQT_HOST_PATH=${{ steps.setup.outputs.host_qt_root_dir }}
+            -DQT_ANDROID_SIGN_APK=ON
+            ${{ env.EFRX_PIN_ARG }}
+            ${{ env.EFRX_FLIGHT_ARG }}
+
+      - name: Build
+        timeout-minutes: 90
+        env:
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
+        uses: ./.github/actions/cmake-build
+        with:
+          output-file: efrx-build.log
+
+      - name: Collect APK
+        shell: bash
+        run: |
+          python3 "${GITHUB_WORKSPACE}/tools/ci/packaging/find_artifact.py" \
+            --build-dir "${RUNNER_TEMP}/build/android-build" \
+            --pattern '*.apk' --top-level \
+            --copy-to "${RUNNER_TEMP}/build/EFRX-GCS.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: EFRX-GCS-android-cfg${{ env.EFRX_CFG_VERSION }}
+          path: ${{ runner.temp }}/build/EFRX-GCS.apk
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: efrx-build-log
+          path: |
+            ${{ runner.temp }}/build/efrx-build.log
+            ${{ runner.temp }}/build/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,72 @@
+diff --git a/src/FlyView/FlyViewMap.qml b/src/FlyView/FlyViewMap.qml
+index 6e8e91e27..370db5040 100644
+--- a/src/FlyView/FlyViewMap.qml
++++ b/src/FlyView/FlyViewMap.qml
+@@ -496,6 +496,7 @@ FlightMap {
+ 
+         MouseArea {
+             anchors.fill: parent
++            enabled: (QGroundControl.corePlugin.engineerUnlocked === true || QGroundControl.corePlugin.customerFlightControls === true)
+             onClicked: (position) => {
+                 position = Qt.point(position.x, position.y)
+                 var clickCoord = _root.toCoordinate(position, false /* clipToViewPort */)
+@@ -617,7 +618,8 @@ FlightMap {
+     }
+ 
+     onMapClicked: (position) => {
+-        if (!globals.guidedControllerFlyView.guidedUIVisible &&
++        // EFRX: the map is view only for customers
++        if ((QGroundControl.corePlugin.engineerUnlocked === true || QGroundControl.corePlugin.customerFlightControls === true) && !globals.guidedControllerFlyView.guidedUIVisible &&
+             (globals.guidedControllerFlyView.showGotoLocation || globals.guidedControllerFlyView.showOrbit ||
+              globals.guidedControllerFlyView.showROI || globals.guidedControllerFlyView.showSetHome ||
+              globals.guidedControllerFlyView.showSetEstimatorOrigin)) {
+diff --git a/src/FlyView/FlyViewWidgetLayer.qml b/src/FlyView/FlyViewWidgetLayer.qml
+index 4d5023c2e..43aa551b9 100644
+--- a/src/FlyView/FlyViewWidgetLayer.qml
++++ b/src/FlyView/FlyViewWidgetLayer.qml
+@@ -146,7 +146,8 @@ Item {
+         anchors.top:            parent.top
+         z:                      QGroundControl.zOrderWidgets
+         maxHeight:              pipViewRect.y - y - _toolsMargin
+-        visible:                !QGroundControl.videoManager.fullScreen
++        // EFRX: telemetry only for customers
++        visible:                !QGroundControl.videoManager.fullScreen && (QGroundControl.corePlugin.engineerUnlocked === true || QGroundControl.corePlugin.customerFlightControls === true)
+     }
+ 
+     VehicleWarnings {
+diff --git a/src/Toolbar/FlightModeIndicator.qml b/src/Toolbar/FlightModeIndicator.qml
+index 04b86d9fa..8533062a1 100644
+--- a/src/Toolbar/FlightModeIndicator.qml
++++ b/src/Toolbar/FlightModeIndicator.qml
+@@ -60,6 +60,8 @@ Item {
+ 
+     MouseArea {
+         anchors.fill:   mainLayout
++        // EFRX: customers see the mode but cannot change it
++        enabled:        (QGroundControl.corePlugin.engineerUnlocked === true || QGroundControl.corePlugin.customerFlightControls === true)
+         onClicked:      mainWindow.showIndicatorDrawer(drawerComponent, control)
+     }
+ 
+diff --git a/src/Toolbar/MainStatusIndicator.qml b/src/Toolbar/MainStatusIndicator.qml
+index 848f3e3ca..bc988c59d 100644
+--- a/src/Toolbar/MainStatusIndicator.qml
++++ b/src/Toolbar/MainStatusIndicator.qml
+@@ -254,7 +254,7 @@ RowLayout {
+         QGCMouseArea {
+             anchors.fill: parent
+             onClicked: {
+-                if (_vehicleInAir) {
++                if (_vehicleInAir && (QGroundControl.corePlugin.engineerUnlocked === true || QGroundControl.corePlugin.customerFlightControls === true)) {
+                     mainWindow.showIndicatorDrawer(vtolTransitionIndicatorPage)
+                 }
+             }
+@@ -309,7 +309,8 @@ RowLayout {
+                 heading:            qsTr("Commands")
+                 showDividers:       false
+                 // Stop controls must stay reachable without parameters
+-                visible:            parametersReady || _guidedController.showEmergencyStop || _guidedController.showDisarm || _rebootRequired
++                // EFRX: no vehicle commands for customers
++                visible:            (QGroundControl.corePlugin.engineerUnlocked === true || QGroundControl.corePlugin.customerFlightControls === true) && (parametersReady || _guidedController.showEmergencyStop || _guidedController.showDisarm || _rebootRequired)
+ 
+                 RowLayout {
+                     spacing:            ScreenTools.defaultFontPixelWidth

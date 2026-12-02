@@ -76,3 +76,46 @@ export class WebSerialTransport implements Transport {
     try { await this.port.close(); } catch { /* unplugged */ }
   }
 }
+
+/**
+ * MAVLink over a WebSocket, one binary message per chunk of the MAVLink byte stream.
+ * EFRX GCS (the SIYI remote app) serves the configurator and this bridge at ws://127.0.0.1:5761/mavlink
+ * in engineer mode, sharing the vehicle link it already has.
+ */
+export class WebSocketTransport implements Transport {
+  onData: (chunk: Uint8Array) => void = () => {};
+  onClose: (reason?: string) => void = () => {};
+  private ws: WebSocket | null = null;
+  private closing = false;
+
+  constructor(readonly url: string, readonly name = 'EFRX GCS link') {}
+
+  get label(): string { return this.name; }
+
+  open(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(this.url);
+      ws.binaryType = 'arraybuffer';
+      let opened = false;
+      ws.onopen = () => { opened = true; resolve(); };
+      ws.onmessage = e => { if (e.data instanceof ArrayBuffer) this.onData(new Uint8Array(e.data)); };
+      ws.onerror = () => { if (!opened) reject(new Error(`Could not reach ${this.url}. Is EFRX GCS open and in engineer mode?`)); };
+      ws.onclose = e => {
+        this.ws = null;
+        if (opened && !this.closing) this.onClose(e.reason || 'The EFRX GCS link closed');
+        if (!opened) reject(new Error(`Could not reach ${this.url}.`));
+      };
+      this.ws = ws;
+    });
+  }
+
+  async write(data: Uint8Array): Promise<void> {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(new Uint8Array(data));
+  }
+
+  async close(): Promise<void> {
+    this.closing = true;
+    this.ws?.close();
+    this.ws = null;
+  }
+}

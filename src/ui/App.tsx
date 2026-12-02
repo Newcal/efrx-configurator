@@ -46,7 +46,8 @@ const TABS: Tab[] = [
   { id: 'missions', label: 'Missions', icon: IconMissions, page: Missions },
   { id: 'parameters', label: 'Parameters', icon: IconParams, page: Parameters },
   { id: 'firmware', label: 'Firmware', icon: IconChip, page: Firmware, tag: 'NEW' },
-];
+// Inside EFRX GCS on the remote there is no USB access to the flight controller, so no flashing
+].filter(t => !__EMBED__ || t.id !== 'firmware');
 
 function useHashTab(): [string, (id: string) => void] {
   const read = () => {
@@ -115,7 +116,7 @@ export function App({ offlineReady, installPrompt }: { offlineReady: boolean; in
         </div>
         <SaveBar />
       </header>
-      {tab !== 'firmware' && <FirmwareNotice go={go} />}
+      {tab !== 'firmware' && !__EMBED__ && <FirmwareNotice go={go} />}
 
       <div class="body">
         <nav class="nav" aria-label="Configurator tabs">

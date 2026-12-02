@@ -16,7 +16,7 @@ function Root() {
   const [install, setInstall] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
-    if (__SINGLE__ || !('serviceWorker' in navigator) || location.protocol === 'file:') return;
+    if (__SINGLE__ || __EMBED__ || !('serviceWorker' in navigator) || location.protocol === 'file:') return;
     const link = document.createElement('link');
     link.rel = 'manifest';
     link.href = './manifest.webmanifest';

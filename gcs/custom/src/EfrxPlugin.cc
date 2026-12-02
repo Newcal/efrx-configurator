@@ -1,0 +1,333 @@
+#include "EfrxPlugin.h"
+#include "EfrxBridge.h"
+
+#include "QGCLoggingCategory.h"
+#include "QGCPalette.h"
+#include "VideoSettings.h"
+
+#include <QtCore/QApplicationStatic>
+#include <QtCore/QCryptographicHash>
+#include <QtCore/QFile>
+#include <QtCore/QHash>
+#include <QtCore/QRegularExpression>
+#include <QtCore/QSettings>
+#include <QtCore/QUrl>
+#include <QtGui/QDesktopServices>
+#include <QtQml/QQmlApplicationEngine>
+
+QGC_LOGGING_CATEGORY(EfrxLog, "Custom.EfrxPlugin")
+
+Q_APPLICATION_STATIC(EfrxPlugin, _efrxPluginInstance);
+
+namespace {
+
+constexpr const char *kSettingsGroup = "EFRX";
+constexpr const char *kPinHashKey = "engineerPinHash";
+constexpr int kFreeAttempts = 5;
+constexpr qint64 kFirstLockoutMs = 60 * 1000;
+constexpr qint64 kMaxLockoutMs = 15 * 60 * 1000;
+
+// Tool pages loaded into the main window tool drawer. In customer mode they are
+// replaced by the engineer PIN page.
+const QStringList kProtectedPages = {
+    QStringLiteral("/qml/QGroundControl/VehicleSetup/VehicleConfigView.qml"),
+    QStringLiteral("/qml/QGroundControl/Controls/AppSettings.qml"),
+    QStringLiteral("/qml/QGroundControl/AnalyzeView/AnalyzeView.qml"),
+};
+
+constexpr const char *kEngineerLockPage = "/Custom/qml/EFRX/EngineerLock.qml";
+
+// EFRX theme, taken from the Elk Fish Robotics logo. Both QGC themes use the same
+// dark palette so the app always looks the same on the remote.
+void setColor(QGCPalette::PaletteColorInfo_t &colorInfo, const char *enabled, const char *disabled)
+{
+    for (const auto theme : {QGCPalette::Light, QGCPalette::Dark}) {
+        colorInfo[theme][QGCPalette::ColorGroupEnabled] = QColor(enabled);
+        colorInfo[theme][QGCPalette::ColorGroupDisabled] = QColor(disabled);
+    }
+}
+
+} // namespace
+
+/*===========================================================================*/
+
+EfrxOptions::EfrxOptions(EfrxPlugin *plugin, QObject *parent)
+    : QGCOptions(parent)
+    , _plugin(plugin)
+{
+}
+
+bool EfrxOptions::showFirmwareUpgrade() const
+{
+    return _plugin && _plugin->engineerUnlocked();
+}
+
+/*===========================================================================*/
+
+EfrxPlugin::EfrxPlugin(QObject *parent)
+    : QGCCorePlugin(parent)
+    , _options(new EfrxOptions(this, this))
+    , _bridge(new EfrxBridge(this))
+{
+    _showAdvancedUI = false;
+}
+
+QGCCorePlugin *EfrxPlugin::instance()
+{
+    return _efrxPluginInstance();
+}
+
+bool EfrxPlugin::customerCanPlan() const
+{
+#ifdef EFRX_CUSTOMER_PLAN_VIEW
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool EfrxPlugin::customerFlightControls() const
+{
+#ifdef EFRX_CUSTOMER_FLIGHT_CONTROLS
+    return true;
+#else
+    return false;
+#endif
+}
+
+QString EfrxPlugin::configuratorUrl() const
+{
+    return _bridge->url();
+}
+
+bool EfrxPlugin::openConfigurator()
+{
+    if (!_engineerUnlocked || !_bridge->start()) {
+        return false;
+    }
+    return QDesktopServices::openUrl(QUrl(_bridge->url()));
+}
+
+bool EfrxPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message)
+{
+    if (_bridge->isListening()) {
+        _bridge->forward(vehicle, message);
+    }
+    return QGCCorePlugin::mavlinkMessage(vehicle, link, message);
+}
+
+int EfrxPlugin::lockoutSecondsRemaining() const
+{
+    if (_lockoutMs <= 0 || !_lockoutTimer.isValid()) {
+        return 0;
+    }
+    const qint64 remainingMs = _lockoutMs - _lockoutTimer.elapsed();
+    return remainingMs > 0 ? static_cast<int>((remainingMs + 999) / 1000) : 0;
+}
+
+QString EfrxPlugin::_hashPin(const QString &pin)
+{
+    const QByteArray salted = QByteArrayLiteral("efrx-gcs:") + pin.toUtf8();
+    return QString::fromLatin1(QCryptographicHash::hash(salted, QCryptographicHash::Sha256).toHex());
+}
+
+bool EfrxPlugin::_pinIsValidFormat(const QString &pin)
+{
+    static const QRegularExpression digits(QStringLiteral("^[0-9]{4,12}$"));
+    return digits.match(pin).hasMatch();
+}
+
+QString EfrxPlugin::_storedPinHash() const
+{
+    QSettings settings;
+    settings.beginGroup(QString::fromLatin1(kSettingsGroup));
+    const QString stored = settings.value(QString::fromLatin1(kPinHashKey)).toString();
+    return stored.isEmpty() ? QStringLiteral(EFRX_DEFAULT_PIN_SHA256) : stored;
+}
+
+bool EfrxPlugin::unlock(const QString &pin)
+{
+    if (lockoutSecondsRemaining() > 0) {
+        return false;
+    }
+
+    if (_hashPin(pin) == _storedPinHash()) {
+        _failedAttempts = 0;
+        _lockoutMs = 0;
+        emit lockoutChanged();
+        _setEngineerUnlocked(true);
+        return true;
+    }
+
+    _failedAttempts++;
+    if (_failedAttempts >= kFreeAttempts) {
+        const int extraFailures = _failedAttempts - kFreeAttempts;
+        _lockoutMs = qMin(kFirstLockoutMs << qMin(extraFailures, 10), kMaxLockoutMs);
+        _lockoutTimer.start();
+    }
+    emit lockoutChanged();
+    qCWarning(EfrxLog) << "Engineer PIN rejected, attempt" << _failedAttempts;
+    return false;
+}
+
+void EfrxPlugin::lock()
+{
+    _setEngineerUnlocked(false);
+}
+
+QString EfrxPlugin::changePin(const QString &currentPin, const QString &newPin)
+{
+    if (!_engineerUnlocked) {
+        return tr("Unlock engineer mode first.");
+    }
+    if (_hashPin(currentPin) != _storedPinHash()) {
+        return tr("Current PIN is wrong.");
+    }
+    if (!_pinIsValidFormat(newPin)) {
+        return tr("New PIN must be 4 to 12 digits.");
+    }
+
+    QSettings settings;
+    settings.beginGroup(QString::fromLatin1(kSettingsGroup));
+    settings.setValue(QString::fromLatin1(kPinHashKey), _hashPin(newPin));
+    settings.sync();
+    return QString();
+}
+
+void EfrxPlugin::_setEngineerUnlocked(bool unlocked)
+{
+    if (_engineerUnlocked == unlocked) {
+        return;
+    }
+    _engineerUnlocked = unlocked;
+    _showAdvancedUI = unlocked;
+    // The configurator bridge only runs in engineer mode
+    if (unlocked) {
+        (void) _bridge->start();
+    } else {
+        _bridge->stop();
+    }
+    qCDebug(EfrxLog) << "Engineer mode" << (unlocked ? "unlocked" : "locked");
+    emit engineerUnlockedChanged(unlocked);
+    emit showAdvancedUIChanged(unlocked);
+    emit _options->showFirmwareUpgradeChanged(unlocked);
+}
+
+bool EfrxPlugin::isProtectedPage(const QString &qrcPath) const
+{
+    return !_engineerUnlocked && kProtectedPages.contains(qrcPath);
+}
+
+QString EfrxPlugin::showAdvancedUIMessage() const
+{
+    return tr("Advanced options are only available in engineer mode.");
+}
+
+void EfrxPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaData &metaData, bool &userVisible)
+{
+    QGCCorePlugin::adjustSettingMetaData(settingsGroup, metaData, userVisible);
+
+    // SIYI air units and cameras serve RTSP at a fixed address, so video works out of the box.
+    if (settingsGroup == QLatin1String(VideoSettings::settingsGroup)) {
+        if (metaData.name() == QLatin1String(VideoSettings::videoSourceName)) {
+            metaData.setRawDefaultValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
+        } else if (metaData.name() == QLatin1String(VideoSettings::rtspUrlName)) {
+            metaData.setRawDefaultValue(QStringLiteral(EFRX_DEFAULT_RTSP_URL));
+        }
+    }
+}
+
+void EfrxPlugin::paletteOverride(const QString &colorName, QGCPalette::PaletteColorInfo_t &colorInfo)
+{
+    struct ColorPair {
+        const char *enabled;
+        const char *disabled;
+    };
+    static const QHash<QString, ColorPair> colors = {
+        {QStringLiteral("window"),             {"#07080b", "#07080b"}},
+        {QStringLiteral("windowTransparent"),  {"#cc07080b", "#cc07080b"}},
+        {QStringLiteral("windowPanel"),        {"#0e1016", "#0e1016"}},
+        {QStringLiteral("windowCard"),         {"#12151c", "#12151c"}},
+        {QStringLiteral("windowInset"),        {"#0a0c10", "#14171e"}},
+        {QStringLiteral("borderSubtle"),       {"#262b36", "#1b1f28"}},
+        {QStringLiteral("textPrimary"),        {"#f2f4f7", "#5a6170"}},
+        {QStringLiteral("textSecondary"),      {"#8b93a3", "#5a6170"}},
+        {QStringLiteral("accent"),             {"#22e4f0", "#262b36"}},
+        {QStringLiteral("accentSubtle"),       {"#0a2a2e", "#12151c"}},
+        {QStringLiteral("accentText"),         {"#04121a", "#8b93a3"}},
+        {QStringLiteral("errorText"),          {"#ff5c5c", "#ff5c5c"}},
+        {QStringLiteral("warningText"),        {"#ffe814", "#c9b710"}},
+        {QStringLiteral("successText"),        {"#3df06a", "#2bb34f"}},
+        {QStringLiteral("brandPrimary"),       {"#0e1016", "#0e1016"}},
+        {QStringLiteral("brandAccent"),        {"#ff2bd6", "#ff2bd6"}},
+        {QStringLiteral("mapButtonHighlight"), {"#22e4f0", "#585858"}},
+        {QStringLiteral("colorGreen"),         {"#3df06a", "#2bb34f"}},
+        {QStringLiteral("colorYellow"),        {"#ffe814", "#c9b710"}},
+        {QStringLiteral("colorRed"),           {"#ff3b3b", "#d93030"}},
+        {QStringLiteral("colorBlue"),          {"#4d6bff", "#4d6bff"}},
+        {QStringLiteral("toolbarBackground"),  {"#e60a0c10", "#e60a0c10"}},
+        {QStringLiteral("toolStripHoverColor"),{"#0f3a3f", "#0f3a3f"}},
+    };
+
+    const auto it = colors.constFind(colorName);
+    if (it != colors.constEnd()) {
+        setColor(colorInfo, it->enabled, it->disabled);
+    }
+}
+
+QQmlApplicationEngine *EfrxPlugin::createQmlApplicationEngine(QObject *parent)
+{
+    _qmlEngine = QGCCorePlugin::createQmlApplicationEngine(parent);
+    _urlInterceptor = new EfrxUrlInterceptor(this);
+    _qmlEngine->addUrlInterceptor(_urlInterceptor);
+    return _qmlEngine;
+}
+
+void EfrxPlugin::destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine)
+{
+    if (qmlEngine && (qmlEngine == _qmlEngine)) {
+        qmlEngine->removeUrlInterceptor(_urlInterceptor);
+        delete _urlInterceptor;
+        _urlInterceptor = nullptr;
+        _qmlEngine = nullptr;
+    }
+
+    QGCCorePlugin::destroyQmlApplicationEngine(qmlEngine);
+}
+
+/*===========================================================================*/
+
+EfrxUrlInterceptor::EfrxUrlInterceptor(const EfrxPlugin *plugin)
+    : QQmlAbstractUrlInterceptor()
+    , _plugin(plugin)
+{
+}
+
+QUrl EfrxUrlInterceptor::intercept(const QUrl &url, QQmlAbstractUrlInterceptor::DataType type)
+{
+    if ((type != QQmlAbstractUrlInterceptor::QmlFile) && (type != QQmlAbstractUrlInterceptor::UrlString)) {
+        return url;
+    }
+    if (url.scheme() != QStringLiteral("qrc")) {
+        return url;
+    }
+
+    const QString origPath = url.path();
+
+    if (_plugin && _plugin->isProtectedPage(origPath)) {
+        QUrl lockPage;
+        lockPage.setScheme(QStringLiteral("qrc"));
+        lockPage.setPath(QString::fromLatin1(kEngineerLockPage));
+        return lockPage;
+    }
+
+    const QString overrideRes = QStringLiteral(":/Custom%1").arg(origPath);
+    if (QFile::exists(overrideRes)) {
+        QUrl result;
+        result.setScheme(QStringLiteral("qrc"));
+        result.setPath(overrideRes.mid(1));
+        return result;
+    }
+
+    return url;
+}

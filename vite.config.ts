@@ -33,14 +33,17 @@ function serviceWorker(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const single = mode === 'single';
+  // One self-contained file served by EFRX GCS on the SIYI remote (engineer mode), talking MAVLink over its WebSocket bridge
+  const embed = mode === 'embed';
+  const oneFile = single || embed;
   return {
     base: './',
-    define: { __APP_VERSION__: JSON.stringify(version), __SINGLE__: JSON.stringify(single) },
-    publicDir: single ? false : 'public',
-    plugins: [preact(), ...(single ? [viteSingleFile()] : [serviceWorker()])],
+    define: { __APP_VERSION__: JSON.stringify(version), __SINGLE__: JSON.stringify(single), __EMBED__: JSON.stringify(embed) },
+    publicDir: oneFile ? false : 'public',
+    plugins: [preact(), ...(oneFile ? [viteSingleFile()] : [serviceWorker()])],
     build: {
-      outDir: single ? 'dist-single' : 'dist',
-      assetsInlineLimit: single ? 100_000_000 : 4096,
+      outDir: single ? 'dist-single' : embed ? 'dist-embed' : 'dist',
+      assetsInlineLimit: oneFile ? 100_000_000 : 4096,
       target: 'es2022',
       chunkSizeWarningLimit: 1200,
     },
