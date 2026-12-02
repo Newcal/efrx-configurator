@@ -6,7 +6,8 @@
 # ----------------------------------------------------------------------------
 # Branding
 # ----------------------------------------------------------------------------
-set(QGC_APP_NAME "EFRX GCS" CACHE STRING "App Name" FORCE)
+# CMake target name too, so no spaces. Also the Android launcher label.
+set(QGC_APP_NAME "EFRX-GCS" CACHE STRING "App Name" FORCE)
 set(QGC_APP_DESCRIPTION "Elk Fish Robotics ground control, powered by EFRX" CACHE STRING "Application description" FORCE)
 set(QGC_ORG_NAME "Elk Fish Robotics" CACHE STRING "Organization name" FORCE)
 set(QGC_ORG_DOMAIN "elkfishrobotics.com.au" CACHE STRING "Organization domain" FORCE)
