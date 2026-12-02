@@ -186,6 +186,6 @@ export function downloadBytes(filename: string, data: Uint8Array): boolean {
   a.href = URL.createObjectURL(blob);
   a.download = filename;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000); // long enough for a 250 MB log to be handed to the download
   return true;
 }

@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { useMemo, useState } from 'preact/hooks';
 import { vehicle } from '../../vehicle/vehicle';
-import { downloadLog, eraseAllLogs, listLogs } from '../../vehicle/logs';
+import { downloadLog, eraseAllLogs, listLogs, logFileName } from '../../vehicle/logs';
 import type { LogEntry } from '../../vehicle/logs';
 import { LOG_PRESETS, LogIndex, alignSeries } from '../../vehicle/logindex';
 import { checkMagFitLog, parseDataFlash } from '../../vehicle/dataflash';
@@ -14,7 +14,8 @@ interface Loaded { name: string; bytes: Uint8Array; index: LogIndex }
 
 const onboard = signal<{ list: LogEntry[]; loading: boolean; error: string }>({ list: [], loading: false, error: '' });
 const transfer = signal<{ id: number; received: number; size: number; rate: number; gaps: number; error: string } | null>(null);
-const downloaded = signal<Record<number, Uint8Array>>({});
+const downloaded = signal<Record<number, { name: string; bytes: Uint8Array }>>({});
+const notice = signal<{ kind: 'info' | 'bad'; text: string } | null>(null);
 const current = signal<Loaded | null>(null);
 const selection = signal<string[]>([]);
 let abort: AbortController | null = null;
@@ -30,12 +31,26 @@ function fmtDate(utc: number): string {
 }
 
 function open(name: string, bytes: Uint8Array): void {
-  const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-  const index = new LogIndex(buf);
-  current.value = { name, bytes, index };
-  const names = new Set(index.messages().map(m => m.name));
-  const preset = LOG_PRESETS.find(p => p.fields.every(f => names.has(f.split(/[.[]/)[0])));
-  selection.value = preset ? preset.fields : [];
+  try {
+    const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+    const index = new LogIndex(buf);
+    current.value = { name, bytes, index };
+    const names = new Set(index.messages().map(m => m.name));
+    const preset = LOG_PRESETS.find(p => p.fields.every(f => names.has(f.split(/[.[]/)[0])));
+    selection.value = preset ? preset.fields : [];
+  } catch (err) {
+    notice.value = { kind: 'bad', text: `Could not read ${name}: ${err instanceof Error ? err.message : String(err)}` };
+    return;
+  }
+  // The viewer sits under the log list: bring it into view so View always shows something
+  setTimeout(() => document.getElementById('log-viewer')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+}
+
+/** Saves to the browser's download folder (Downloads by default). False in the embedded preview. */
+function save(name: string, bytes: Uint8Array): void {
+  notice.value = downloadBytes(name, bytes)
+    ? { kind: 'info', text: `Saved ${name} to your Downloads folder (Chrome's download location).` }
+    : { kind: 'bad', text: 'Saving files is not available in this embedded preview. Use the installed app to save logs.' };
 }
 
 async function refresh(): Promise<void> {
@@ -49,14 +64,17 @@ async function refresh(): Promise<void> {
 
 async function fetchLog(e: LogEntry): Promise<void> {
   abort = new AbortController();
+  notice.value = null;
   transfer.value = { id: e.id, received: 0, size: e.size, rate: 0, gaps: 0, error: '' };
   try {
     const bytes = await downloadLog(e, p => { transfer.value = { id: e.id, received: p.received, size: p.size, rate: p.rate, gaps: p.gapsFilled, error: '' }; }, abort.signal);
-    downloaded.value = { ...downloaded.value, [e.id]: bytes };
+    const name = logFileName(e);
+    downloaded.value = { ...downloaded.value, [e.id]: { name, bytes } };
     transfer.value = null;
-    open(`log${e.id}.bin`, bytes);
+    save(name, bytes);
+    open(name, bytes);
   } catch (err) {
-    transfer.value = { ...transfer.value!, error: err instanceof Error ? err.message : String(err) };
+    transfer.value = { id: e.id, received: transfer.value?.received ?? 0, size: e.size, rate: 0, gaps: transfer.value?.gaps ?? 0, error: err instanceof Error ? err.message : String(err) };
   } finally {
     abort = null;
   }
@@ -79,6 +97,7 @@ function Onboard() {
         </div>
       </div>
       {o.error && <div class="alert bad"><IconWarn /><span>{o.error}</span></div>}
+      {notice.value && <div class={`alert ${notice.value.kind}`}>{notice.value.kind === 'bad' ? <IconWarn /> : <IconInfo />}<span>{notice.value.text}</span></div>}
       {t && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div class="row" style={{ justifyContent: 'space-between', fontSize: '12px' }}>
@@ -103,7 +122,10 @@ function Onboard() {
                     <td class="mono" style={{ textAlign: 'right' }}>{fmtSize(e.size)}</td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       {have
-                        ? <button class="btn small outline" type="button" onClick={() => open(`log${e.id}.bin`, have)}>View</button>
+                        ? <div class="row" style={{ justifyContent: 'flex-end', gap: '6px' }}>
+                            <button class="btn small outline" type="button" onClick={() => open(have.name, have.bytes)}>View</button>
+                            {!__SINGLE__ && <button class="btn small" type="button" onClick={() => save(have.name, have.bytes)}><IconDownload />Save .BIN</button>}
+                          </div>
                         : <button class="btn small" type="button" disabled={busy || !e.size} onClick={() => void fetchLog(e)}><IconDownload />Download</button>}
                     </td>
                   </tr>
@@ -112,7 +134,7 @@ function Onboard() {
             </tbody>
           </table>
         </div>
-      ) : !o.loading && !o.error ? <p>Press List logs to see what is stored. Download over USB; a telemetry radio takes minutes per megabyte.</p> : null}
+      ) : !o.loading && !o.error ? <p>Press List logs to see what is stored. Download over USB; a telemetry radio takes minutes per megabyte. Each download is saved to your Downloads folder and opened below.</p> : null}
     </section>
   );
 }
@@ -171,12 +193,12 @@ function Viewer({ log }: { log: Loaded }) {
 
   return (
     <>
-      <section class="panel">
+      <section class="panel" id="log-viewer">
         <div class="panel-head">
           <h2>{log.name}</h2>
           <div class="row">
             <button class="btn small" type="button" onClick={() => setMagfit(checkMagFitLog(parseDataFlash(idx.buf, ['ATT', 'CTUN', 'MAG', 'BAT'])))}>MagFit check</button>
-            {!__SINGLE__ && <button class="btn small" type="button" onClick={() => downloadBytes(log.name, log.bytes)}><IconDownload />Save .BIN</button>}
+            {!__SINGLE__ && <button class="btn small" type="button" onClick={() => save(log.name, log.bytes)}><IconDownload />Save .BIN</button>}
             <button class="btn small" type="button" onClick={() => { current.value = null; }}>Close</button>
           </div>
         </div>

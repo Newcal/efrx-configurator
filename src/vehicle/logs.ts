@@ -3,6 +3,14 @@ import type { MavMessage } from '../mavlink/types';
 
 export interface LogEntry { id: number; size: number; timeUtc: number }
 
+/** File name for a downloaded log, e.g. log_428_2026-12-02_14-30-16.bin (local time), or log_428_nodate.bin. */
+export function logFileName(e: LogEntry): string {
+  if (!e.timeUtc) return `log_${e.id}_nodate.bin`;
+  const d = new Date(e.timeUtc * 1000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `log_${e.id}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}.bin`;
+}
+
 const CHUNK = 90;
 
 /** LOG_REQUEST_LIST, collecting LOG_ENTRY replies until the last one arrives or the link goes quiet. */

@@ -1,7 +1,7 @@
 // v0.3 protocol tests against the simulated ArduCopter: PID_TUNING, log download with gap fill, mission transfer.
 import { vehicle as v } from '../src/vehicle/vehicle';
 import { DemoTransport } from '../src/link/demo';
-import { downloadLog, eraseAllLogs, listLogs } from '../src/vehicle/logs';
+import { downloadLog, eraseAllLogs, listLogs, logFileName } from '../src/vehicle/logs';
 import { LogIndex, alignSeries, LOG_PRESETS } from '../src/vehicle/logindex';
 import { checkMagFitLog, parseDataFlash } from '../src/vehicle/dataflash';
 import {
@@ -32,6 +32,12 @@ check((pid[1] ?? 0) > 8 && !pid[2], `PID_TUNING roll only (${JSON.stringify(pid)
 await v.setParam('GCS_PID_MASK', 0);
 offPid();
 
+// ---- log file names
+{
+  const d = new Date(2026, 11, 2, 14, 30, 16);
+  check(logFileName({ id: 428, size: 1, timeUtc: d.getTime() / 1000 }) === 'log_428_2026-12-02_14-30-16.bin', `log file name with date (${logFileName({ id: 428, size: 1, timeUtc: d.getTime() / 1000 })})`);
+  check(logFileName({ id: 7, size: 1, timeUtc: 0 }) === 'log_7_nodate.bin', 'log file name without GPS time');
+}
 // ---- logs
 const logs = await listLogs();
 check(logs.length === 3 && logs[0].id === 1 && logs.every(l => l.size > 100_000), `LOG_ENTRY list (${logs.map(l => `${l.id}:${l.size}`).join(' ')})`);
