@@ -1,0 +1,14 @@
+diff --git a/src/QmlControls/QGCToolBarButton.qml b/src/QmlControls/QGCToolBarButton.qml
+index b2649329c..65923b0e6 100644
+--- a/src/QmlControls/QGCToolBarButton.qml
++++ b/src/QmlControls/QGCToolBarButton.qml
+@@ -35,7 +35,8 @@ Button {
+         QGCVectorImage {
+             visible:                button.logo
+             height:                 ScreenTools.defaultFontPixelHeight * 2
+-            width:                  height
++            // EFRX: the Elk Fish Robotics logo is wide (elk, fish, robot), keep its aspect ratio
++            width:                  implicitHeight > 0 ? height * implicitWidth / implicitHeight : height
+             source:                 visible ? button.icon.source : ""
+             anchors.verticalCenter: parent.verticalCenter
+ 

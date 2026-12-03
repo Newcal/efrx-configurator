@@ -4,20 +4,28 @@
 
 #include "QGCLoggingCategory.h"
 #include "QGCPalette.h"
+#include "AppSettings.h"
 #include "VideoSettings.h"
 
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QFile>
 #include <QtCore/QHash>
+#include <QtCore/QLocale>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QSettings>
+#include <QtCore/QTimer>
 #include <QtCore/QUrl>
 #include <QtGui/QDesktopServices>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlComponent>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
+
+#ifdef Q_OS_ANDROID
+#include <sys/system_properties.h>
+#endif
 
 QGC_LOGGING_CATEGORY(EfrxLog, "Custom.EfrxPlugin")
 
@@ -237,6 +245,13 @@ void EfrxPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaDat
 {
     QGCCorePlugin::adjustSettingMetaData(settingsGroup, metaData, userVisible);
 
+    // Save logs, missions and photos in the app's own storage. Saving to the SD card makes QGC open Android's
+    // "All files access" settings page over the app at the first start (Android 11+), which the SIYI remotes
+    // show in Chinese and which left the app on a black screen.
+    if ((settingsGroup == AppSettings::settingsGroup) && (metaData.name() == AppSettings::androidDontSaveToSDCardName)) {
+        metaData.setRawDefaultValue(true);
+    }
+
     // SIYI air units and cameras serve RTSP at a fixed address, so video works out of the box.
     if (settingsGroup == QLatin1String(VideoSettings::settingsGroup)) {
         if (metaData.name() == QLatin1String(VideoSettings::videoSourceName)) {
@@ -314,6 +329,48 @@ void EfrxPlugin::createRootWindow(QQmlApplicationEngine *qmlEngine)
     }
     item->setParent(window);
     item->setParentItem(window->contentItem());
+
+    qCWarning(EfrxLog) << "EFRX GCS" << EFRX_GCS_VERSION << "build" << EFRX_BUILD_NUMBER << "main window ready";
+
+    // CI smoke test: compile every EFRX QML file through the same URLs QGC uses, so a broken override shows
+    // up in CI instead of on a remote. Desktop: EFRX_SMOKE_TEST=1 (exits with the result).
+    // Android emulator: adb shell setprop debug.efrx.smoke 1 before starting the app (logs only).
+    const bool smokeExit = qEnvironmentVariableIsSet("EFRX_SMOKE_TEST");
+    bool smoke = smokeExit;
+#ifdef Q_OS_ANDROID
+    char prop[PROP_VALUE_MAX] = {};
+    smoke = smoke || ((__system_property_get("debug.efrx.smoke", prop) > 0) && (prop[0] == '1'));
+#endif
+    if (smoke) {
+        const QStringList urls = {
+            QStringLiteral("qrc:/qml/QGroundControl/Toolbar/SelectViewDropdown.qml"),
+            QStringLiteral("qrc:/Custom/qml/EFRX/EngineerLock.qml"),
+            QStringLiteral("qrc:/Custom/qml/EFRX/UpdatePrompt.qml"),
+            QStringLiteral("qrc:/qml/QGroundControl/FlyView/FlyViewWidgetLayer.qml"),
+            QStringLiteral("qrc:/qml/QGroundControl/FlyView/FlyViewMap.qml"),
+            QStringLiteral("qrc:/qml/QGroundControl/Toolbar/FlightModeIndicator.qml"),
+            QStringLiteral("qrc:/qml/QGroundControl/Toolbar/MainStatusIndicator.qml"),
+        };
+        int failures = 0;
+        for (const QString &url : urls) {
+            const QUrl resolved = _urlInterceptor ? _urlInterceptor->intercept(QUrl(url), QQmlAbstractUrlInterceptor::QmlFile) : QUrl(url);
+            QQmlComponent check(qmlEngine, QUrl(url));
+            const bool ok = check.isReady();
+            if (!ok) {
+                failures++;
+            }
+            qCWarning(EfrxLog).noquote() << "EFRX_SMOKE" << (ok ? "OK" : "FAIL") << url << "->" << resolved.toString()
+                                         << (ok ? QString() : check.errorString());
+        }
+        qCWarning(EfrxLog).noquote() << "EFRX_SMOKE engineer" << _engineerUnlocked << "build" << EFRX_BUILD_NUMBER
+                                     << "language" << QLocale().name() << "result" << (failures ? "FAIL" : "PASS");
+        if (smokeExit) {
+            QCoreApplication::exit(failures ? 1 : 0);
+        } else {
+            // Leave the emulator test a clear view once What's new has been captured
+            QTimer::singleShot(60 * 1000, _updater, [this]() { QMetaObject::invokeMethod(_updater, "closeWhatsNew"); });
+        }
+    }
 }
 
 void EfrxPlugin::destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine)

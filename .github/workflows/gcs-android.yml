@@ -42,13 +42,24 @@ env:
 
 jobs:
   build:
-    name: Build APK
+    name: Build APK (${{ matrix.leg }})
     runs-on: ubuntu-latest
     timeout-minutes: 150
 
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # What goes on the remotes
+          - leg: device
+            abis: arm64-v8a;armeabi-v7a
+          # Same build for the x86_64 Android emulator boot test, never published
+          - leg: emulator
+            abis: x86_64
+
     env:
       BUILD_TYPE: Release
-      QT_ANDROID_ABIS: arm64-v8a;armeabi-v7a
+      QT_ANDROID_ABIS: ${{ matrix.abis }}
       HAS_KEYSTORE: ${{ secrets.EFRX_KEYSTORE_BASE64 != '' }}
       EFRX_DEFAULT_PIN: ${{ secrets.EFRX_DEFAULT_PIN }}
 
@@ -119,7 +130,7 @@ jobs:
           qt-arch: linux_gcc_64
           abis: ${{ env.QT_ANDROID_ABIS }}
           build-type: ${{ env.BUILD_TYPE }}
-          cache-key-suffix: efrx
+          cache-key-suffix: efrx-${{ matrix.leg }}
 
       - name: Install host build dependencies
         uses: ./.github/actions/install-dependencies
@@ -194,23 +205,112 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: EFRX-GCS-android-cfg${{ env.EFRX_CFG_VERSION }}
+          name: EFRX-GCS-${{ matrix.leg }}
           path: ${{ runner.temp }}/build/EFRX-GCS.apk
+          retention-days: 30
+
+      - name: Upload release notes
+        if: matrix.leg == 'device'
+        uses: actions/upload-artifact@v4
+        with:
+          name: efrx-release
+          path: custom/res/release/release.json
           retention-days: 30
 
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: efrx-build-log
+          name: efrx-build-log-${{ matrix.leg }}
           path: |
             ${{ runner.temp }}/build/efrx-build.log
             ${{ runner.temp }}/build/CMakeFiles/CMakeConfigureLog.yaml
           if-no-files-found: ignore
           retention-days: 7
 
+  emulator:
+    name: Boot test on Android 11 emulator
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout EFRX
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: EFRX-GCS-emulator
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Android 11 like the SIYI MK32, system language Chinese like a new remote
+      - name: Launch EFRX GCS and check it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_c
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6G
+          emulator-boot-timeout: 600
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -change-locale zh-CN
+          script: bash gcs/tools/emulator_test.sh apk/EFRX-GCS.apk emulator-results
+
+      - name: Upload screenshots and logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: efrx-emulator-results
+          path: emulator-results
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish:
+    name: Publish
+    needs: [build, emulator]
+    # A test download is made even when the emulator check failed; a pushed update never is
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+
+    env:
+      HAS_KEYSTORE: ${{ secrets.EFRX_KEYSTORE_BASE64 != '' }}
+      EMULATOR_OK: ${{ needs.emulator.result == 'success' }}
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: EFRX-GCS-device
+          path: ${{ runner.temp }}/build
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: efrx-release
+          path: ${{ runner.temp }}/release
+
+      - name: Release notes
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os
+          r = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "release", "release.json")))
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"EFRX_CFG_VERSION={r['version']}\n")
+              f.write("EFRX_NOTES<<EOF_NOTES\n" + r["notes"] + "\nEOF_NOTES\n")
+          PY
+
       - name: Publish update to every EFRX GCS
-        if: (github.event_name == 'push' || inputs.publish) && env.HAS_KEYSTORE == 'true'
+        if: (github.event_name == 'push' || inputs.publish) && env.HAS_KEYSTORE == 'true' && env.EMULATOR_OK == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -236,16 +336,20 @@ jobs:
             --notes "$EFRX_NOTES"
           echo "Download: https://github.com/$REPO/releases/latest/download/EFRX-GCS.apk" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Emulator check failed
+        if: env.EMULATOR_OK != 'true'
+        run: echo "::error::The emulator boot test failed, so this build is not pushed to devices. See efrx-emulator-results."
+
       - name: Test download (not pushed to devices)
-        if: env.HAS_KEYSTORE != 'true'
+        if: env.HAS_KEYSTORE != 'true' || env.EMULATOR_OK != 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.run_number }}
           REPO: ${{ github.repository }}
         run: |
-          echo "::warning::Signed with a throwaway key: published as a test download only, not pushed to devices. Add EFRX_KEYSTORE_BASE64 and EFRX_KEYSTORE_PASSWORD for pushed updates."
+          echo "::warning::Published as a test download only, not pushed to devices."
           gh release create "gcs-test-b$RUN" "$RUNNER_TEMP/build/EFRX-GCS.apk" -R "$REPO" --prerelease \
             --title "EFRX GCS $EFRX_CFG_VERSION test (build $RUN)" \
-            --notes "Test build signed with a throwaway key: uninstall any earlier EFRX-GCS before installing. Not pushed to devices."
+            --notes "Test build, not pushed to devices. Emulator boot test passed: $EMULATOR_OK. If it was signed with a throwaway key, uninstall any earlier EFRX-GCS before installing."
           echo "Download: https://github.com/$REPO/releases/download/gcs-test-b$RUN/EFRX-GCS.apk" >> "$GITHUB_STEP_SUMMARY"

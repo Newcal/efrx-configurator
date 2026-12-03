@@ -1,5 +1,5 @@
 // EFRX override of src/Toolbar/SelectViewDropdown.qml.
-// Customer mode: Fly (and Plan if enabled) only. Long press the version text for engineer access.
+// Customer mode: Fly (and Plan if enabled) only. Tap the version text 5 times (or long press) for engineer access.
 // Engineer mode: full QGC menu plus Lock and Engineer PIN.
 // When updating QGC, diff this file against the upstream copy and carry the EFRX changes over.
 import QtQuick
@@ -209,13 +209,28 @@ ToolIndicatorPage {
                     font.pointSize: ScreenTools.smallFontPointSize
                     wrapMode: QGCLabel.WordWrap
 
-                    // Hidden engineer access: long press (Shift+click on desktop)
+                    // Hidden engineer access: tap 5 times, or long press (Shift+click on desktop)
                     QGCMouseArea {
                         anchors.fill: parent
                         anchors.margins: -ScreenTools.defaultFontPixelHeight / 2
 
+                        property int _taps: 0
+
+                        Timer {
+                            id: tapReset
+                            interval: 3000
+                            onTriggered: parent._taps = 0
+                        }
+
                         onClicked: (mouse) => {
                             if (mouse.modifiers & Qt.ShiftModifier) {
+                                root._showEngineerPage()
+                                return
+                            }
+                            _taps++
+                            tapReset.restart()
+                            if (_taps >= 5) {
+                                _taps = 0
                                 root._showEngineerPage()
                             }
                         }

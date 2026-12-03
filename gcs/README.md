@@ -13,7 +13,8 @@ Elk Fish Robotics customer ground station for SIYI Android remotes, built on QGr
 - Any path into those pages (toolbar indicators, prompts) shows the engineer PIN page instead.
 
 **Engineer mode**
-- Open the menu (logo top left), then long press the "EFRX GCS Version" text. On desktop, Shift+click it.
+- Tap the top right corner of the screen 7 times within 4 s, from any view. Or open the menu (logo top left) and tap the
+  "EFRX GCS Version" text 5 times (long press also works, Shift+click on desktop).
 - Enter the PIN. Everything unlocks until you tap **Lock** or the app restarts.
 - **EFRX Configurator** in the menu opens the configurator bundled in the APK (same version as the team link
   at build time) in the remote's browser at http://127.0.0.1:5761/. It shares EFRX GCS's link to the aircraft
@@ -25,7 +26,11 @@ Elk Fish Robotics customer ground station for SIYI Android remotes, built on QGr
 
 **Defaults**
 - Video: RTSP `rtsp://192.168.144.25:8554/main.264` (SIYI camera default IP).
-- EFRX dark theme from the Elk Fish Robotics logo, EFR fish launcher icon.
+- EFRX dark theme from the Elk Fish Robotics logo. Full EFR logo on the splash screen, elk, fish and robot marks on the
+  launcher icon and toolbar. All generated from `gcs/brand/efr_logo_1920x1080.png` by `python3 gcs/tools/make_logos.py`.
+- English whatever the remote's system language (SIYI remotes ship in Chinese). Another language can still be picked in
+  Application Settings.
+- Data is saved in the app's own storage, so Android never opens its "All files access" page over the app.
 - Package `au.com.elkfishrobotics.efrxgcs`, so it installs next to SIYI's own QGC.
 
 ## Pushed updates
@@ -94,3 +99,11 @@ Or copy the APK to the remote over USB and open it with the file manager.
   use Plan), `EFRX_CUSTOMER_FLIGHT_CONTROLS`, `EFRX_DEFAULT_RTSP_URL`.
 - Licence: QGroundControl is dual licensed Apache 2.0 or GPLv3. Under Apache 2.0 the build can be
   distributed closed source; keep QGC's licence and notice files.
+
+## CI checks
+
+Every run also builds an x86_64 APK and starts it on an Android 11 emulator set to Chinese (`gcs/tools/emulator_test.sh`):
+the main window must come up with EFRX GCS on top, every EFRX QML override must compile, and nothing may crash.
+Screenshots of the first start, Fly view, menu and engineer access are in the `efrx-emulator-results` artifact.
+A build is only pushed to devices when this check passes.
+

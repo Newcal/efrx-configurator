@@ -1,0 +1,15 @@
+diff --git a/src/QGCApplication.cc b/src/QGCApplication.cc
+index e475ee466..cb6af011a 100644
+--- a/src/QGCApplication.cc
++++ b/src/QGCApplication.cc
+@@ -195,7 +195,9 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
+ 
+ void QGCApplication::setLanguage()
+ {
+-    _locale = QLocale::system();
++    // EFRX: English whatever the remote's system language (SIYI remotes ship set to Chinese).
++    // A language picked in Application Settings still wins below.
++    _locale = QLocale(QLocale::English, QLocale::Australia);
+     qCDebug(QGCApplicationLog) << "System reported locale:" << _locale << "; Name" << _locale.name()
+                                << "; Preferred (used in maps): "
+                                << (QLocale::system().uiLanguages().length() > 0 ? QLocale::system().uiLanguages()[0]
