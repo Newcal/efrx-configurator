@@ -34,7 +34,9 @@ Elk Fish Robotics customer ground station for SIYI Android remotes, built on QGr
   launcher icon and toolbar. All generated from `gcs/brand/efr_logo_1920x1080.png` by `python3 gcs/tools/make_logos.py`.
 - English whatever the remote's system language (SIYI remotes ship in Chinese). Another language can still be picked in
   Application Settings.
-- Data is saved in the app's own storage, so Android never opens its "All files access" page over the app.
+- Data (tlogs, downloaded logs, missions, photos) is saved in the app's own folder, `Android/data/<package>/files`,
+  which needs no storage permission. Android never opens its "All files access" page over the app, and the files
+  are reachable over USB from a computer.
 - Package `au.com.elkfishrobotics.efrxgcs`, so it installs next to SIYI's own QGC.
 
 ## Pushed updates

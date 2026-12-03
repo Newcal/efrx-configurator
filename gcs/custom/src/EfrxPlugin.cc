@@ -23,7 +23,10 @@
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 
+#include "SettingsManager.h"
+
 #ifdef Q_OS_ANDROID
+#include <QtCore/QJniObject>
 #include <sys/system_properties.h>
 #endif
 
@@ -300,8 +303,46 @@ void EfrxPlugin::paletteOverride(const QString &colorName, QGCPalette::PaletteCo
     }
 }
 
+#ifdef Q_OS_ANDROID
+// The app's own folder on shared storage (Android/data/<package>/files). Writable without any storage permission,
+// and reachable over USB from a computer. Empty if Android doesn't give one.
+static QString _appSpecificExternalDir()
+{
+    const QJniObject activity = QNativeInterface::QAndroidApplication::context();
+    if (!activity.isValid()) {
+        return QString();
+    }
+    const QJniObject dir = activity.callObjectMethod("getExternalFilesDir", "(Ljava/lang/String;)Ljava/io/File;", static_cast<jstring>(nullptr));
+    if (!dir.isValid()) {
+        return QString();
+    }
+    return dir.callObjectMethod("getAbsolutePath", "()Ljava/lang/String;").toString();
+}
+#endif
+
+// QGC's "internal storage" on Android is the root of shared storage (/storage/emulated/0/<app>), which Android 11+
+// only lets an app write with "All files access". Without it tlogs, log downloads, missions and photos fail to save
+// ("Opening Flight Data file for writing failed"), e.g. after a reinstall. Point savePath at the app's own folder,
+// which needs no permission. Runs every start, after SettingsManager has set its default.
+void EfrxPlugin::_useAppSpecificStorage()
+{
+#ifdef Q_OS_ANDROID
+    const QString dir = _appSpecificExternalDir();
+    if (dir.isEmpty()) {
+        qCWarning(EfrxLog) << "No app-specific external storage, keeping" << SettingsManager::instance()->appSettings()->savePath()->rawValue();
+        return;
+    }
+    Fact *const savePath = SettingsManager::instance()->appSettings()->savePath();
+    if (savePath->rawValue().toString() != dir) {
+        qCDebug(EfrxLog) << "savePath" << savePath->rawValue() << "->" << dir;
+        savePath->setRawValue(dir);
+    }
+#endif
+}
+
 QQmlApplicationEngine *EfrxPlugin::createQmlApplicationEngine(QObject *parent)
 {
+    _useAppSpecificStorage();
     _qmlEngine = QGCCorePlugin::createQmlApplicationEngine(parent);
     _urlInterceptor = new EfrxUrlInterceptor(this);
     _qmlEngine->addUrlInterceptor(_urlInterceptor);

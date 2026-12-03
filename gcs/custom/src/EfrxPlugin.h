@@ -81,6 +81,7 @@ signals:
 
 private:
     void _setEngineerUnlocked(bool unlocked);
+    void _useAppSpecificStorage();
     QString _storedPinHash() const;
     static QString _hashPin(const QString &pin);
     static bool _pinIsValidFormat(const QString &pin);
