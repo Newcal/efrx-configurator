@@ -7,6 +7,7 @@
 #include "QGCOptions.h"
 
 class EfrxBridge;
+class EfrxSerialBridge;
 class EfrxUpdater;
 class EfrxPlugin;
 class QQmlApplicationEngine;
@@ -82,6 +83,7 @@ signals:
 private:
     void _setEngineerUnlocked(bool unlocked);
     void _useAppSpecificStorage();
+    void _startSerialBridge();
     QString _storedPinHash() const;
     static QString _hashPin(const QString &pin);
     static bool _pinIsValidFormat(const QString &pin);
@@ -89,6 +91,7 @@ private:
     EfrxOptions *_options = nullptr;
     EfrxBridge *_bridge = nullptr;
     EfrxUpdater *_updater = nullptr;
+    EfrxSerialBridge *_serialBridge = nullptr;    ///< Android only: SIYI UniRC 7 built-in UART datalink
     QQmlApplicationEngine *_qmlEngine = nullptr;
     class EfrxUrlInterceptor *_urlInterceptor = nullptr;
     bool _engineerUnlocked = false;

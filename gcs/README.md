@@ -84,11 +84,37 @@ adb install -r EFRX-GCS.apk
 ```
 Or copy the APK to the remote over USB and open it with the file manager.
 
+## UniRC 7 UART telemetry
+
+With the remote's Data Link set to UART, the SIYI UniRC 7 / 7 Pro hands the flight controller's MAVLink to Android on a
+built-in serial port (`/dev/ttyHS3` on the UniRC 7 Pro, firmware V1.0.3). Stock QGC on Android only lists USB serial
+devices, so the Serial link shows "None Available". On this remote UDP can't be selected while UART is in use
+("Data transmission conflict").
+
+`EfrxSerialBridge` (Android builds only) opens that port at start and passes MAVLink both ways to QGC's UDP autoconnect
+port on 127.0.0.1 (14550 by default), so the vehicle connects through the normal "UDP Link (AutoConnect)" with no Comm
+Link to set up. Keep **Automatically open a connection over UDP** on (default).
+
+- It never writes to the port before it has read valid, CRC checked MAVLink from it, and it releases a port that sends
+  anything else (retried every 60 s). That makes it harmless on remotes where the port is something else.
+- It keeps the baud rate SIYI's service set on the port, so set the rate in the remote's Data Link settings.
+- Close UniGCS (force stop) while EFRX GCS runs: two apps reading the same port split the MAVLink stream.
+- `/dev/ttyHS0` is the Bluetooth UART on the UniRC 7 Pro and is never opened. `/dev/ttyHS1` carries SIYI's own
+  framed protocol (0xAA frames), not MAVLink.
+- The UniRC 7 Pro firmware runs SELinux in Permissive mode, which lets an app open the port. If a SIYI update makes it
+  Enforcing, the port will fail to open (logcat `Custom.EfrxSerialBridge`) and the app will need platform signing.
+
+Check on the remote: `adb logcat | grep EfrxSerialBridge` shows `MAVLink seen on "/dev/ttyHS3" ... uplink enabled`
+once the drone is powered.
+
 ## Handover checklist
 
 1. Unlock engineer mode.
-2. Application Settings > Comm Links: set the SIYI datalink connection the remote uses
-   (check the remote's manual or SIYI's own QGC settings). Tick Automatically Connect on Start.
+2. Telemetry link:
+   - **UniRC 7 / 7 Pro**: nothing to set in EFRX GCS. On the remote, Data Link > Datalink 1 > Connection **UART**,
+     Sky Baud Rate matching the flight controller's telemetry port (57600 by default). See *UniRC 7 UART telemetry*.
+   - **Other remotes (MK32, MK15)**: Application Settings > Comm Links: set the SIYI datalink connection the remote
+     uses (check the remote's manual or SIYI's own QGC settings). Tick Automatically Connect on Start.
 3. Application Settings > Video: confirm the RTSP URL matches the camera.
 4. Check units, map provider and offline map tiles for the customer site.
 5. Lock. The settings stay; only the menus are locked.

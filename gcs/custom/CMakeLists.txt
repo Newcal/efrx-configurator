@@ -106,15 +106,22 @@ qt_add_resources(${CMAKE_PROJECT_NAME} efrx_release
 # Plugin sources and definitions
 # ============================================================================
 
-set(CUSTOM_SOURCES
+set(_efrx_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxUpdater.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxUpdater.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxBridge.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxBridge.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxPlugin.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxPlugin.h
-    PARENT_SCOPE
 )
+# Telemetry over the SIYI UniRC 7 built-in UART (Data Link set to UART), bridged to QGC's UDP autoconnect
+if(ANDROID)
+    list(APPEND _efrx_sources
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxSerialBridge.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/EfrxSerialBridge.h
+    )
+endif()
+set(CUSTOM_SOURCES ${_efrx_sources} PARENT_SCOPE)
 
 set(CUSTOM_INCLUDE_DIRECTORIES
     ${CMAKE_CURRENT_SOURCE_DIR}/src

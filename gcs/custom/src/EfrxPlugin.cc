@@ -26,6 +26,8 @@
 #include "SettingsManager.h"
 
 #ifdef Q_OS_ANDROID
+#include "AutoConnectSettings.h"
+#include "EfrxSerialBridge.h"
 #include <QtCore/QJniObject>
 #include <sys/system_properties.h>
 #endif
@@ -349,9 +351,28 @@ void EfrxPlugin::_useAppSpecificStorage()
 #endif
 }
 
+// SIYI UniRC 7 / 7 Pro with Data Link set to UART: the remote hands MAVLink to Android on a built-in serial port that
+// QGC can't list. The bridge feeds it to QGC's UDP autoconnect port on 127.0.0.1, so it connects with no Comm Link set
+// up. It only writes to the port after reading valid MAVLink from it, so it is harmless on other remotes (MK32, MK15).
+void EfrxPlugin::_startSerialBridge()
+{
+#ifdef Q_OS_ANDROID
+    if (_serialBridge) {
+        return;
+    }
+    const quint16 udpPort = static_cast<quint16>(SettingsManager::instance()->autoConnectSettings()->udpListenPort()->rawValue().toUInt());
+    if (!SettingsManager::instance()->autoConnectSettings()->autoConnectUDP()->rawValue().toBool()) {
+        qCWarning(EfrxLog) << "UDP autoconnect is off: UniRC 7 UART telemetry will not connect until it is turned back on";
+    }
+    _serialBridge = new EfrxSerialBridge(this);
+    _serialBridge->start(udpPort);
+#endif
+}
+
 QQmlApplicationEngine *EfrxPlugin::createQmlApplicationEngine(QObject *parent)
 {
     _useAppSpecificStorage();
+    _startSerialBridge();
     _qmlEngine = QGCCorePlugin::createQmlApplicationEngine(parent);
     _urlInterceptor = new EfrxUrlInterceptor(this);
     _qmlEngine->addUrlInterceptor(_urlInterceptor);
