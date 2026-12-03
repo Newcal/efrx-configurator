@@ -25,6 +25,11 @@
 
 #include "SettingsManager.h"
 
+#if defined(Q_OS_ANDROID) && !defined(QGC_NO_SERIAL_LINK)
+#include "LinkManager.h"
+#include "SerialLink.h"
+#endif
+
 #ifdef Q_OS_ANDROID
 #include <QtCore/QJniObject>
 #include <sys/system_properties.h>
@@ -33,6 +38,54 @@
 QGC_LOGGING_CATEGORY(EfrxLog, "Custom.EfrxPlugin")
 
 Q_APPLICATION_STATIC(EfrxPlugin, _efrxPluginInstance);
+
+namespace {
+
+// SIYI UniRC 7 / 7 Pro: the datalink reaches the remote's Android on its built-in UART, a device node that QGC's
+// POSIX serial backend opens (SIYI UniRC 7 SDK guide: /dev/ttyHS3 at 115200, model "Standard_94" or "Pro_94").
+// When the remote is set to UDP the radio reports a UART/UDP conflict, so EFRX GCS uses the UART.
+constexpr char kUniRcUartPort[] = "/dev/ttyHS3";
+constexpr int kUniRcUartBaud = 115200;
+constexpr char kUniRcLinkName[] = "SIYI UniRC datalink";
+
+bool isSiyiUniRc7()
+{
+#ifdef Q_OS_ANDROID
+    char model[PROP_VALUE_MAX] = {};
+    if (__system_property_get("ro.product.model", model) <= 0) {
+        return false;
+    }
+    const QString name = QString::fromLatin1(model);
+    return (name == QLatin1String("Standard_94")) || (name == QLatin1String("Pro_94"));
+#else
+    return false;
+#endif
+}
+
+/// Adds the UniRC datalink as a saved auto-connect serial link the first time, and connects it. Later starts
+/// connect it through LinkManager like any saved auto-connect link.
+void connectUniRcDatalink()
+{
+#if defined(Q_OS_ANDROID) && !defined(QGC_NO_SERIAL_LINK)
+    LinkManager *const links = LinkManager::instance();
+    if (links->containsConfiguration(QString::fromLatin1(kUniRcLinkName))) {
+        return;
+    }
+    auto *const config = new SerialConfiguration(QString::fromLatin1(kUniRcLinkName));
+    config->setPortName(QString::fromLatin1(kUniRcUartPort));
+    config->setBaud(kUniRcUartBaud);
+    config->setAutoConnect(true);
+    SharedLinkConfigurationPtr shared = links->addConfiguration(config);
+    links->saveLinkConfigurationList();
+    if (shared) {
+        shared->setAutoConnectStarted(true);
+        (void) links->createConnectedLink(shared);
+    }
+    qCWarning(EfrxLog) << "Added the SIYI UniRC datalink:" << kUniRcUartPort << kUniRcUartBaud;
+#endif
+}
+
+} // namespace
 
 namespace {
 
@@ -255,6 +308,12 @@ void EfrxPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaDat
         metaData.setRawDefaultValue(true);
     }
 
+    // UniRC 7: the datalink is on the built-in UART, which QGC lists only with built-in serial ports on
+    if ((settingsGroup == AppSettings::settingsGroup) && (metaData.name() == AppSettings::androidUsePosixSerialName) &&
+        isSiyiUniRc7()) {
+        metaData.setRawDefaultValue(true);
+    }
+
     // SIYI air units and cameras serve RTSP at a fixed address, so video works out of the box.
     if (settingsGroup == QLatin1String(VideoSettings::settingsGroup)) {
         if (metaData.name() == QLatin1String(VideoSettings::videoSourceName)) {
@@ -361,6 +420,11 @@ QQmlApplicationEngine *EfrxPlugin::createQmlApplicationEngine(QObject *parent)
 void EfrxPlugin::createRootWindow(QQmlApplicationEngine *qmlEngine)
 {
     QGCCorePlugin::createRootWindow(qmlEngine);
+
+    if (isSiyiUniRc7()) {
+        // After the saved links have started, so that a saved UniRC link is not added twice
+        QTimer::singleShot(1500, this, []() { connectUniRcDatalink(); });
+    }
 
     // The update prompt sits over every view of the main window
     const QList<QObject *> roots = qmlEngine->rootObjects();
