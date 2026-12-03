@@ -29,7 +29,8 @@ Elk Fish Robotics customer ground station for SIYI Android remotes, built on QGr
 - 5 wrong PINs lock the keypad for 60 s, doubling each further miss up to 15 min.
 
 **Defaults**
-- Video: RTSP `rtsp://192.168.144.25:8554/main.264` (SIYI camera default IP).
+- Video: RTSP `rtsp://192.168.144.25:8554/main.264` (SIYI camera default IP), Qt Multimedia backend with the
+  hardware decoder, low latency off. GStreamer gave 1 to 6 fps or stalled on the MK32; low latency gave grey frames.
 - EFRX dark theme from the Elk Fish Robotics logo. Full EFR logo on the splash screen, elk, fish and robot marks on the
   launcher icon and toolbar. All generated from `gcs/brand/efr_logo_1920x1080.png` by `python3 gcs/tools/make_logos.py`.
 - English whatever the remote's system language (SIYI remotes ship in Chinese). Another language can still be picked in

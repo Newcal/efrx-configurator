@@ -261,6 +261,15 @@ void EfrxPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaDat
             metaData.setRawDefaultValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
         } else if (metaData.name() == QLatin1String(VideoSettings::rtspUrlName)) {
             metaData.setRawDefaultValue(QStringLiteral(EFRX_DEFAULT_RTSP_URL));
+        } else if (metaData.name() == QLatin1String(VideoSettings::videoBackendName)) {
+            // Tested on the SIYI MK32 (3 Dec 2026): GStreamer decoded the SIYI camera stream at 1 to 6 fps, or
+            // stalled ("no picture for 16 s"). Qt Multimedia with the hardware decoder runs it at full frame rate.
+            metaData.setRawDefaultValue(static_cast<int>(VideoSettings::VideoBackendQtMultimedia));
+        } else if (metaData.name() == QLatin1String(VideoSettings::forceVideoDecoderName)) {
+            metaData.setRawDefaultValue(8);     // VideoDecoderOption::Hardware ("Force hardware decoder"; 2 is NVIDIA)
+        } else if (metaData.name() == QLatin1String(VideoSettings::lowLatencyModeName)) {
+            // Low latency drops every late RTP packet; over the SIYI radio that left grey, broken frames.
+            metaData.setRawDefaultValue(false);
         }
     }
 }
