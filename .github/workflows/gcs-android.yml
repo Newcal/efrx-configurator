@@ -146,7 +146,19 @@ jobs:
           KEYSTORE_B64: ${{ secrets.EFRX_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.EFRX_KEYSTORE_PASSWORD }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/efrx.keystore"
+          # Tolerate line breaks or spaces picked up when pasting the secret
+          printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n\t' > "$RUNNER_TEMP/efrx.keystore.b64"
+          echo "EFRX_KEYSTORE_BASE64 is $(wc -c < "$RUNNER_TEMP/efrx.keystore.b64") characters"
+          if ! base64 -d "$RUNNER_TEMP/efrx.keystore.b64" > "$RUNNER_TEMP/efrx.keystore" 2>/dev/null; then
+            echo "::error::EFRX_KEYSTORE_BASE64 is not valid base64. On the Mac: base64 -i efrx.keystore | pbcopy, then paste it into the secret again."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/efrx.keystore.b64"
+          if ! keytool -list -keystore "$RUNNER_TEMP/efrx.keystore" -storepass "$KEYSTORE_PASS" -alias efrx >/dev/null 2>&1; then
+            echo "::error::The keystore does not open with EFRX_KEYSTORE_PASSWORD, or has no key named efrx. Check the password secret."
+            exit 1
+          fi
+          echo "Release keystore OK (alias efrx)"
           {
             echo "QT_ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/efrx.keystore"
             echo "QT_ANDROID_KEYSTORE_ALIAS=efrx"
