@@ -1,5 +1,5 @@
 // EFRX override of src/Toolbar/SelectViewDropdown.qml.
-// Customer mode: Fly (and Plan if enabled) only. Tap the version text 5 times (or long press) for engineer access.
+// Customer mode: Fly (and Plan if enabled), RTK corrections and What's new only. Tap the version text 5 times (or long press) for engineer access.
 // Engineer mode: full QGC menu plus Lock and Engineer PIN.
 // When updating QGC, diff this file against the upstream copy and carry the EFRX changes over.
 import QtQuick
@@ -99,6 +99,21 @@ ToolIndicatorPage {
                     if (mainWindow.allowViewSwitch()) {
                         mainWindow.closeIndicatorDrawer()
                         mainWindow.showSettingsTool()
+                    }
+                }
+            }
+
+            // Open to customers: their own NTRIP account for RTK corrections
+            SubMenuButton {
+                objectName: "toolbar_efrxRtk"
+                implicitHeight: root._toolButtonHeight
+                Layout.fillWidth: true
+                text: qsTr("RTK corrections")
+                imageResource: "/qmlimages/GPS.svg"
+                onClicked: {
+                    if (mainWindow.allowViewSwitch()) {
+                        mainWindow.closeIndicatorDrawer()
+                        mainWindow.showTool(qsTr("RTK corrections"), "qrc:/Custom/qml/EFRX/RtkCorrections.qml", "/qmlimages/GPS.svg")
                     }
                 }
             }

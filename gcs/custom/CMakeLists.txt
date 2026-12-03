@@ -60,6 +60,7 @@ set(EFRX_QML_FILES
     "${EFRX_QML_OVERRIDE_DIR}/QGroundControl/Toolbar/SelectViewDropdown.qml"
     "${EFRX_QML_OVERRIDE_DIR}/EFRX/EngineerLock.qml"
     "${EFRX_QML_OVERRIDE_DIR}/EFRX/UpdatePrompt.qml"
+    "${EFRX_QML_OVERRIDE_DIR}/EFRX/RtkCorrections.qml"
 )
 set_source_files_properties("${EFRX_QML_OVERRIDE_DIR}/QGroundControl/Toolbar/SelectViewDropdown.qml"
     PROPERTIES QT_RESOURCE_ALIAS "QGroundControl/Toolbar/SelectViewDropdown.qml"
@@ -69,6 +70,9 @@ set_source_files_properties("${EFRX_QML_OVERRIDE_DIR}/EFRX/EngineerLock.qml"
 )
 set_source_files_properties("${EFRX_QML_OVERRIDE_DIR}/EFRX/UpdatePrompt.qml"
     PROPERTIES QT_RESOURCE_ALIAS "EFRX/UpdatePrompt.qml"
+)
+set_source_files_properties("${EFRX_QML_OVERRIDE_DIR}/EFRX/RtkCorrections.qml"
+    PROPERTIES QT_RESOURCE_ALIAS "EFRX/RtkCorrections.qml"
 )
 qt_add_resources(${CMAKE_PROJECT_NAME} efrx_qml
     PREFIX "/Custom/qml"

@@ -9,6 +9,10 @@ Elk Fish Robotics customer ground station for SIYI Android remotes, built on QGr
   instruments, flight mode and arming state shown read only, camera and gimbal controls.
 - No vehicle commands: no arm or disarm, takeoff, land, RTL, pause, flight mode change, map go to, orbit or ROI.
   Build with `customer_flight_controls` ticked (or `-DEFRX_CUSTOMER_FLIGHT_CONTROLS=ON`) to give these back.
+- **RTK corrections** (menu): the customer enters their own NTRIP account (host, port, username, password, TLS,
+  mountpoint with Browse), connects, and sees the connection and the drone's fix (RTK fixed or float). The remote
+  needs internet (Wi-Fi or hotspot); corrections go to the drone over the MAVLink link. It reconnects at every start
+  once connected. These are QGC's own NTRIP settings, the same ones as Application Settings > RTK.
 - Plan, Vehicle Configuration, Analyze, Application Settings and Firmware are hidden.
 - Any path into those pages (toolbar indicators, prompts) shows the engineer PIN page instead.
 
