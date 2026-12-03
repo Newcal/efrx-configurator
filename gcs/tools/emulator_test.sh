@@ -17,10 +17,24 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "screenshot $1"; }
 dp() { echo $(( $1 * DENSITY / 160 )); }
 
 adb wait-for-device
+# Wait for a full boot and a working package manager (the locale change restarts the framework once)
+for _ in $(seq 1 90); do
+    if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && adb shell pm path android >/dev/null 2>&1; then
+        break
+    fi
+    sleep 5
+done
+sleep 20
 adb shell getprop ro.build.version.release | sed 's/^/Android /'
 adb shell getprop persist.sys.locale | sed 's/^/locale /'
 
-adb install -r -g "$APK" || { echo "::error::adb install failed"; exit 1; }
+installed=0
+for attempt in 1 2 3 4 5; do
+    if adb install -r -g "$APK"; then installed=1; break; fi
+    echo "install attempt $attempt failed, retrying"
+    sleep 20
+done
+[ "$installed" = 1 ] || { echo "::error::adb install failed"; exit 1; }
 adb shell setprop debug.efrx.smoke 1
 adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null

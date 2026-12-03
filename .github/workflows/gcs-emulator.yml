@@ -1,0 +1,71 @@
+name: EFRX GCS emulator test
+
+# Starts the x86_64 EFRX GCS APK on an Android 11 emulator set to Chinese, like a new SIYI MK32 (gcs/tools/emulator_test.sh).
+# Called by gcs-android.yml after each build. Run it by hand with the id of an earlier gcs-android run to test that APK again.
+
+on:
+  workflow_call:
+    inputs:
+      run_id:
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'gcs-android run id whose EFRX-GCS-emulator APK to test'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  emulator:
+    name: Boot test on Android 11 emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout EFRX
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: EFRX-GCS-emulator
+          path: apk
+          run-id: ${{ inputs.run_id || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Android 11 like the SIYI MK32, system language Chinese like a new remote
+      - name: Launch EFRX GCS and check it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_c
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6G
+          emulator-boot-timeout: 600
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -change-locale zh-CN
+          script: bash gcs/tools/emulator_test.sh apk/EFRX-GCS.apk emulator-results
+
+      - name: Upload screenshots and logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: efrx-emulator-results
+          path: emulator-results
+          if-no-files-found: warn
+          retention-days: 14
