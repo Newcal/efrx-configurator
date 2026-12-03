@@ -139,7 +139,7 @@ Item {
                 QGCLabel {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: qsTr("Version %1 is ready. You have %2. Update now?").arg(root._updater ? root._updater.version : "").arg(root._updater ? root._updater.currentVersion : "")
+                    text: qsTr("Version %1 is ready. You have version %2. Update now?").arg(root._updater ? root._updater.build : "").arg(root._updater ? root._updater.currentBuild : "")
                 }
                 QGCLabel {
                     visible: notesText.text !== ""

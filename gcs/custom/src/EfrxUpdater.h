@@ -17,6 +17,8 @@ class EfrxUpdater : public QObject
     Q_OBJECT
     Q_PROPERTY(bool available READ available NOTIFY changed)
     Q_PROPERTY(QString version READ version NOTIFY changed)
+    Q_PROPERTY(int build READ build NOTIFY changed)
+    Q_PROPERTY(int currentBuild READ currentBuild CONSTANT)
     Q_PROPERTY(QString notes READ notes NOTIFY changed)
     Q_PROPERTY(QString currentVersion READ currentVersion CONSTANT)
     Q_PROPERTY(int progress READ progress NOTIFY changed)
@@ -32,6 +34,8 @@ public:
     QString version() const { return _version; }
     QString notes() const { return _notes; }
     QString currentVersion() const;
+    int build() const { return _build; }
+    int currentBuild() const { return EFRX_BUILD_NUMBER; }
     /// -1 idle, 0 to 100 while downloading
     int progress() const { return _progress; }
     QString status() const { return _status; }

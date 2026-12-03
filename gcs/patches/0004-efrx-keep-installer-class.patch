@@ -1,0 +1,11 @@
+diff --git a/android/proguard-rules.pro b/android/proguard-rules.pro
+index b8f1e18da..91137d263 100644
+--- a/android/proguard-rules.pro
++++ b/android/proguard-rules.pro
+@@ -45,3 +45,6 @@
+     public static **[] values();
+     public static ** valueOf(java.lang.String);
+ }
++
++# EFRX: EfrxInstaller is only called from C++ through JNI, so R8 would strip it
++-keep class au.com.elkfishrobotics.** { *; }

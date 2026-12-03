@@ -18,6 +18,7 @@
 
 #ifdef Q_OS_ANDROID
 #include <QtCore/QCoreApplication>
+#include <QtCore/QJniEnvironment>
 #include <QtCore/QJniObject>
 #endif
 
@@ -186,7 +187,10 @@ void EfrxUpdater::_install(const QString &path)
         "au/com/elkfishrobotics/efrxgcs/EfrxInstaller", "install",
         "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
         context.object(), QJniObject::fromString(path).object<jstring>());
-    const QString outcome = result.isValid() ? result.toString() : QStringLiteral("error");
+    QJniEnvironment env;
+    // A missing class or a Java exception leaves the result invalid; log it so logcat says which
+    const bool javaFailed = env.checkAndClearExceptions(QJniEnvironment::OutputMode::Verbose);
+    const QString outcome = result.isValid() ? result.toString() : (javaFailed ? QStringLiteral("Java error") : QStringLiteral("error"));
     if (outcome == QLatin1String("permission")) {
         _setStatus(tr("Allow EFRX-GCS to install apps in the screen that opened, come back and tap Update again."), -1);
     } else if (!outcome.isEmpty()) {
