@@ -22,6 +22,7 @@ export const IconInfo = (p: P) => base([<circle cx="12" cy="12" r="9" />, <path 
 export const IconDownload = (p: P) => base(<path d="M12 4v11M7 10l5 5 5-5M5 20h14" />, p);
 export const IconUpload = (p: P) => base(<path d="M12 20V9M7 14l5-5 5 5M5 4h14" />, p);
 export const IconPlug = IconPorts;
+export const IconServo = (p: P) => base([<rect x="4" y="8" width="12" height="10" rx="2" />, <circle cx="10" cy="8" r="2.2" />, <path d="M10 8l9-4M18 12h2" />], p);
 export const IconFrame = (p: P) => base([<path d="M7 7l10 10M17 7L7 17" />, <circle cx="5.5" cy="5.5" r="2.5" />, <circle cx="18.5" cy="5.5" r="2.5" />, <circle cx="5.5" cy="18.5" r="2.5" />, <circle cx="18.5" cy="18.5" r="2.5" />], p);
 export const IconBattery = (p: P) => base([<rect x="3" y="7" width="16" height="10" rx="2" />, <path d="M21 10.5v3M7 10v4M10.5 10v4" />], p);
 export const IconRtk = (p: P) => base([<path d="M12 21v-6" />, <circle cx="12" cy="12" r="3" />, <path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4M3.5 3.5a12 12 0 0 0 0 17M20.5 3.5a12 12 0 0 1 0 17" />], p);

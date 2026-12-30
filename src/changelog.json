@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.7.0",
+    "date": "30 Dec 2026",
+    "items": [
+      "New Servo Output tab: live PWM, function, reverse, min, trim and max for every output, with Min/Trim/Max test buttons",
+      "Gyro calibration card on the Setup tab",
+      "Board orientation (AHRS_ORIENTATION) on the Setup tab, with a live roll, pitch and heading check"
+    ]
+  },
+  {
     "version": "0.6.1",
     "date": "2 Dec 2026",
     "items": [

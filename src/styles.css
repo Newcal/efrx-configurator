@@ -379,3 +379,10 @@ input.out-of-range { border-color: var(--yellow); }
 .wn-list ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; color: var(--text-2); }
 .update-notes { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-2); display: grid; gap: 2px; }
 .linklike { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* Servo output */
+.servotable { min-width: 860px; }
+.servotable td { vertical-align: middle; }
+.servotable select { width: 100%; min-width: 180px; }
+.servotable input.pwm { width: 74px; }
+.servotable input.changed, .servotable select.changed { border-color: var(--yellow); }

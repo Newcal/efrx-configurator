@@ -5,13 +5,14 @@ import { GPS_FIX } from '../mavlink/enums';
 import { Connect } from './Connect';
 import { ConfirmButton, SaveBar, edits, frameRebootPending } from './edits';
 import {
-  IconBattery, IconCompass, IconFailsafe, IconFrame, IconLogs, IconMissions, IconMotors, IconParams, IconPid, IconPorts, IconReceiver,
+  IconBattery, IconCompass, IconFailsafe, IconFrame, IconLogs, IconMissions, IconMotors, IconParams, IconPid, IconPorts, IconReceiver, IconServo,
   IconRtk, IconSetup, IconChip,
 } from './icons';
 import { Setup } from './tabs/Setup';
 import { Ports } from './tabs/Ports';
 import { Receiver } from './tabs/Receiver';
 import { Motors } from './tabs/Motors';
+import { Servos } from './tabs/Servos';
 import { Failsafe } from './tabs/Failsafe';
 import { Compass } from './tabs/Compass';
 import { Parameters } from './tabs/Parameters';
@@ -38,6 +39,7 @@ const TABS: Tab[] = [
   { id: 'ports', label: 'Ports', icon: IconPorts, page: Ports },
   { id: 'receiver', label: 'Radio (RC)', icon: IconReceiver, page: Receiver },
   { id: 'motors', label: 'Motors', icon: IconMotors, page: Motors },
+  { id: 'servos', label: 'Servo Output', icon: IconServo, page: Servos, tag: 'NEW' },
   { id: 'battery', label: 'Battery', icon: IconBattery, page: Battery },
   { id: 'failsafe', label: 'Failsafe', icon: IconFailsafe, page: Failsafe },
   { id: 'compass', label: 'Compass', icon: IconCompass, page: Compass, tag: 'MAGFIT' },
@@ -46,7 +48,7 @@ const TABS: Tab[] = [
   { id: 'logs', label: 'Logs', icon: IconLogs, page: Logs },
   { id: 'missions', label: 'Missions', icon: IconMissions, page: Missions },
   { id: 'parameters', label: 'Parameters', icon: IconParams, page: Parameters },
-  { id: 'firmware', label: 'Firmware', icon: IconChip, page: Firmware, tag: 'NEW' },
+  { id: 'firmware', label: 'Firmware', icon: IconChip, page: Firmware },
 // Inside EFRX GCS on the remote there is no USB access to the flight controller, so no flashing
 ].filter(t => !__EMBED__ || t.id !== 'firmware');
 

@@ -10,7 +10,7 @@ export const rebootNeeded = signal(false);
 /** A frame parameter was saved: ArduPilot only builds the new motor layout at boot. */
 export const frameRebootPending = signal(false);
 
-const REBOOT_PARAMS = /^(SERIAL\d_|FRAME_|Q_FRAME_|Q_ENABLE|SERVO\d+_FUNCTION|GPS\d?_(TYPE|GNSS_MODE|RATE_MS)|GPS_AUTO_CONFIG|GPS\d?_TYPE|BRD_|CAN_|INS_ENABLE|EK3_ENABLE|AHRS_EKF_TYPE|MOT_PWM_TYPE|SERVO_BLH|SERVO_DSHOT|COMPASS_(DEV_ID|PRIO)|RC_PROTOCOLS|BATT\d?_(MONITOR|VOLT_PIN|CURR_PIN)|LOG_BACKEND)/;
+const REBOOT_PARAMS = /^(AHRS_ORIENTATION|SERIAL\d_|FRAME_|Q_FRAME_|Q_ENABLE|SERVO\d+_FUNCTION|GPS\d?_(TYPE|GNSS_MODE|RATE_MS)|GPS_AUTO_CONFIG|GPS\d?_TYPE|BRD_|CAN_|INS_ENABLE|EK3_ENABLE|AHRS_EKF_TYPE|MOT_PWM_TYPE|SERVO_BLH|SERVO_DSHOT|COMPASS_(DEV_ID|PRIO)|RC_PROTOCOLS|BATT\d?_(MONITOR|VOLT_PIN|CURR_PIN)|LOG_BACKEND)/;
 
 export function stage(name: string, value: number): void {
   const current = vehicle.param(name);

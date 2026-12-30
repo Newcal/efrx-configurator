@@ -76,6 +76,8 @@ const DEMO_PARAMS: P[] = [
   ['SERVO5_FUNCTION', 0, I16], ['SERVO6_FUNCTION', 0, I16], ['SERVO7_FUNCTION', 0, I16], ['SERVO8_FUNCTION', 0, I16],
   ['SERVO9_FUNCTION', 0, I16], ['SERVO10_FUNCTION', 0, I16], ['SERVO11_FUNCTION', 0, I16], ['SERVO12_FUNCTION', 0, I16],
   ['SERVO13_FUNCTION', 0, I16], ['SERVO14_FUNCTION', 0, I16], ['SERVO15_FUNCTION', 0, I16], ['SERVO16_FUNCTION', 0, I16],
+  ...Array.from({ length: 16 }, (_, i) => [[`SERVO${i + 1}_MIN`, 1100, I16], [`SERVO${i + 1}_TRIM`, 1500, I16], [`SERVO${i + 1}_MAX`, 1900, I16], [`SERVO${i + 1}_REVERSED`, 0, I8]]).flat() as [string, number, number][],
+  ['AHRS_ORIENTATION', 0, I8],   ['SERVO_RATE', 50, I16], ['SERVO_DSHOT_RATE', 0, I8], ['SERVO_DSHOT_ESC', 0, I8], ['SERVO_BLH_AUTO', 0, I8],
   ['INS_ACCOFFS_X', 0.012, F], ['INS_ACCOFFS_Y', -0.034, F], ['INS_ACCOFFS_Z', 0.05, F],
   ['INS_GYRO_FILTER', 40, I16], ['INS_HNTCH_ENABLE', 1, I8], ['INS_HNTCH_FREQ', 80, F],
   ['AHRS_EKF_TYPE', 3, I8], ['AHRS_ORIENTATION', 0, I8], ['AHRS_TRIM_X', 0.002, F], ['AHRS_TRIM_Y', -0.004, F],
@@ -114,6 +116,7 @@ export class DemoTransport implements Transport {
   private seq = 0;
   private t0 = Date.now();
   private spins = new Map<number, Spin>();
+  private servoHold = new Map<number, number>();
   private accelStep = 0;
   private magCal: { start: number; ids: number[] } | null = null;
   private compassFixed = false;
@@ -286,8 +289,21 @@ export class DemoTransport implements Transport {
         }
         break;
       }
+      case MAV_CMD.DO_SET_SERVO: {
+        // Like ArduPilot: only outputs that no function is using (disabled, RC passthrough, RC input n)
+        const out = Math.round(f.param1);
+        const fn = this.params.get(`SERVO${out}_FUNCTION`)?.value;
+        const free = fn !== undefined && (fn === 0 || fn === 1 || (fn >= 51 && fn <= 66));
+        if (free) this.servoHold.set(out, Math.round(f.param2));
+        else this.text(4, `ServoRelayEvent: Channel ${out} is already in use`);
+        this.ack(cmd, free ? 0 : 4);
+        break;
+      }
       case MAV_CMD.PREFLIGHT_CALIBRATION:
-        if (Math.round(f.param5) === 1) {
+        if (Math.round(f.param1) === 1) {
+          // ArduPilot answers once the gyros have settled, about 1 to 2 s
+          setTimeout(() => { this.ack(cmd, 0); this.text(6, 'Gyro calibration complete'); }, 1200);
+        } else if (Math.round(f.param5) === 1) {
           this.ack(cmd, 0);
           this.accelStep = 1;
           setTimeout(() => this.emit('COMMAND_LONG', { command: MAV_CMD.ACCELCAL_VEHICLE_POS, param1: 1, target_system: 255, target_component: 190 }), 400);
@@ -608,7 +624,7 @@ export class DemoTransport implements Transport {
     const out: Record<string, FieldValue> = { time_usec: Math.round(t * 1e6), port: 0 };
     for (let m = 1; m <= 16; m++) {
       const spin = this.spins.get(m);
-      let v = m <= 4 ? 1000 : 0;
+      let v = m <= 4 ? 1000 : this.servoHold.get(m) ?? 0;
       if (spin && spin.until > now) v = Math.round(1000 + spin.pct * 10);
       else if (spin) this.spins.delete(m);
       out[`servo${m}_raw`] = v;

@@ -325,6 +325,11 @@ export class Vehicle {
     this.accelCal.value = { active: false, position: null, message: 'Cancelled' };
   }
 
+  /** Gyro offset calibration; the vehicle must be completely still. */
+  gyroCal(): Promise<number> {
+    return this.command(MAV_CMD.PREFLIGHT_CALIBRATION, [1, 0, 0, 0, 0], 10000, 0);
+  }
+
   levelCal(): Promise<number> {
     return this.command(MAV_CMD.PREFLIGHT_CALIBRATION, [0, 0, 0, 0, 2]);
   }
@@ -343,6 +348,11 @@ export class Vehicle {
   }
 
   /** ArduPilot motor test. motor is 1 based in test order (A, B, C...). */
+  /** Drive one output to a PWM value (MAV_CMD_DO_SET_SERVO). ArduPilot only accepts outputs not in use by a function. */
+  setServo(output: number, pwm: number): Promise<number> {
+    return this.command(MAV_CMD.DO_SET_SERVO, [output, pwm], 1500, 1);
+  }
+
   motorTest(motor: number, throttlePct: number, seconds: number, count = 1): Promise<number> {
     return this.command(MAV_CMD.DO_MOTOR_TEST, [motor, 0, throttlePct, seconds, count, 0], 1500, 1);
   }

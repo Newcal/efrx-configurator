@@ -2,7 +2,9 @@ import { useState } from 'preact/hooks';
 import { Vehicle, vehicle } from '../../vehicle/vehicle';
 import { FIRMWARE_NAME, MAV_SEVERITY, MAV_TYPE_NAME, SENSOR_BITS } from '../../mavlink/enums';
 import { FRAME_CLASS, FRAME_TYPE } from '../../vehicle/frames';
-import { ConfirmButton, downloadText, saveVerb } from '../edits';
+import { useEffect } from 'preact/hooks';
+import { ConfirmButton, ParamField, downloadText, isChanged, saveVerb } from '../edits';
+import { loadParamMeta, paramInfo, paramMeta } from '../../vehicle/paramMeta';
 import { IconDownload, IconWarn } from '../icons';
 
 function Attitude() {
@@ -100,8 +102,35 @@ function AccelCalModal() {
   );
 }
 
+// Fallback when the parameter docs are not loaded: the orientations used on most builds
+const ORIENTATION: Record<number, string> = {
+  0: 'None', 1: 'Yaw45', 2: 'Yaw90', 3: 'Yaw135', 4: 'Yaw180', 5: 'Yaw225', 6: 'Yaw270', 7: 'Yaw315',
+  8: 'Roll180', 9: 'Roll180Yaw45', 10: 'Roll180Yaw90', 11: 'Roll180Yaw135', 12: 'Pitch180', 13: 'Roll180Yaw225',
+  14: 'Roll180Yaw270', 15: 'Roll180Yaw315', 16: 'Roll90', 20: 'Roll270', 24: 'Pitch90', 25: 'Pitch270', 100: 'Custom 4.1 and older', 101: 'Custom 1', 102: 'Custom 2',
+};
+
+function BoardOrientation() {
+  useEffect(() => { void loadParamMeta(); }, []);
+  void paramMeta.value;
+  if (!vehicle.params.value.has('AHRS_ORIENTATION')) return null;
+  const values = paramInfo('AHRS_ORIENTATION', vehicle.family.value)?.values;
+  const options = values?.length ? Object.fromEntries(values) : ORIENTATION;
+  const a = vehicle.attitude.value;
+  return (
+    <section class="panel">
+      <div class="panel-head"><h3>Board orientation</h3><span class={`badge ${isChanged('AHRS_ORIENTATION') ? 'warn' : 'na'}`}>{isChanged('AHRS_ORIENTATION') ? 'UNSAVED' : 'AHRS'}</span></div>
+      <p>How the flight controller is mounted relative to the arrow pointing forward. Check: nose up should read positive pitch, right side down positive roll.</p>
+      <ParamField name="AHRS_ORIENTATION" label="Orientation" options={options} />
+      <p class="mono" style={{ margin: 0, color: 'var(--text-2)' }}>Now: roll {a.roll.toFixed(0)}° · pitch {a.pitch.toFixed(0)}° · heading {(((a.yaw % 360) + 360) % 360).toFixed(0)}°</p>
+      <p style={{ margin: 0 }}>Save, reboot, then redo the accelerometer calibration and level.</p>
+    </section>
+  );
+}
+
 function Calibration() {
   const [levelMsg, setLevelMsg] = useState('');
+  const [gyroMsg, setGyroMsg] = useState('');
+  const [gyroBusy, setGyroBusy] = useState(false);
   const health = vehicle.sys.value.health;
   const magOk = (health & 0x04) !== 0 && (!(vehicle.sys.value.present & 0x80000) || (health & 0x80000) !== 0);
   const compassPrearm = vehicle.prearm.value.some(p => /compass|mag/i.test(p.text));
@@ -121,6 +150,18 @@ function Calibration() {
         <p>{compassPrearm ? 'Pre-arm reports a compass problem.' : 'Onboard calibration or MagFit from a flight log.'}</p>
         <a class="btn primary" href="#compass" style={{ marginTop: 'auto' }}>Compass tab</a>
       </section>
+      <section class="panel">
+        <div class="panel-head"><h3>Gyroscope</h3><span class="badge na">OFFSETS</span></div>
+        <p>{gyroMsg || 'Measures gyro offsets. ArduPilot also does this at every boot, so keep the vehicle still while it powers up.'}</p>
+        <button class="btn" type="button" style={{ marginTop: 'auto' }} disabled={vehicle.armed.value || gyroBusy}
+          onClick={async () => {
+            setGyroBusy(true); setGyroMsg('Calibrating, do not touch the vehicle');
+            const r = await vehicle.gyroCal();
+            setGyroMsg(r === 0 ? 'Gyro calibration complete' : `Gyro calibration failed: ${Vehicle.resultText(r)}. Keep it completely still and try again.`);
+            setGyroBusy(false);
+          }}>{gyroBusy ? 'Calibrating' : 'Calibrate gyro'}</button>
+      </section>
+      <BoardOrientation />
       <section class="panel">
         <div class="panel-head"><h3>Level horizon</h3><span class="badge na">AHRS TRIM</span></div>
         <p>{levelMsg || 'Sets AHRS trim with the airframe level.'}</p>
