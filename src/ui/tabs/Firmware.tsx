@@ -449,7 +449,7 @@ function Flash() {
             <li>Props off. USB connected; a battery is not needed.</li>
             {connected
               ? <li>EFRX reboots the board into its bootloader, flashes, verifies and reconnects to the new firmware.</li>
-              : <li>Plug the board in, press the button and pick the board's port. A board without firmware stays in its bootloader (fast blinking LED).</li>}
+              : <li>Easiest: connect to the board normally first (Connect, USB), then come back here and press Flash; EFRX reboots it into its bootloader. Otherwise press the button below within 2 s of plugging the board in and pick its port (usbmodem on a Mac, COM on Windows). Do not hold the BOOT button while plugging in: that starts the chip's DFU mode, which is not a serial port and does not show in the list.</li>}
             <li>The first time only, Chrome asks you to pick the bootloader port (it often has "BL" in its name). After that it is found automatically.</li>
             <li>Takes about 30 s to 1 min. Do not unplug.</li>
           </ol>
