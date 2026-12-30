@@ -3,7 +3,7 @@ import { formatParamValue, vehicle } from '../../vehicle/vehicle';
 import type { Param } from '../../vehicle/vehicle';
 import { loadParamMeta, metaSource, paramInfo, paramMeta } from '../../vehicle/paramMeta';
 import type { ParamInfo } from '../../vehicle/paramMeta';
-import { downloadText, edits, isChanged, saveVerb, stage, valueOf } from '../edits';
+import { ConfirmButton, downloadText, edits, isChanged, saveVerb, stage, valueOf } from '../edits';
 import { IconDownload, IconUpload } from '../icons';
 
 const LIMIT = 250;
@@ -129,6 +129,21 @@ export function Parameters() {
     if (staged) setOnlyChanged(true);
   };
 
+  // ArduPilot wipes every parameter to its firmware default at boot when FORMAT_VERSION does not match
+  const resetDefaults = async () => {
+    downloadText(`efrx-params-sysid${vehicle.sysid.value}-before-reset-${new Date().toISOString().slice(0, 10)}.param`, vehicle.paramFileText());
+    edits.value = {};
+    setNote('Backup saved. Resetting parameters');
+    if (!(await vehicle.setParam('FORMAT_VERSION', 0))) {
+      setNote('The flight controller did not accept the reset. Nothing was changed.');
+      return;
+    }
+    const r = await vehicle.reboot();
+    setNote(r === 0
+      ? 'Parameters reset to firmware defaults; the flight controller is rebooting. Reconnect, then redo frame, accelerometer, compass and radio calibration, ESC and ports. Load the backup file to restore anything you need.'
+      : 'FORMAT_VERSION set to 0, but the reboot was refused. Reboot the flight controller (power cycle) to finish the reset.');
+  };
+
   return (
     <>
       <div class="page-head">
@@ -143,6 +158,13 @@ export function Parameters() {
             <IconDownload />{saveVerb('Save file')}
           </button>
           <button class="btn" type="button" onClick={() => vehicle.requestParams()}>Refresh</button>
+          <ConfirmButton
+            label="Reset to defaults"
+            ask={__SINGLE__ ? 'Copies a backup, wipes every parameter and reboots. Sure?' : 'Saves a backup file, wipes every parameter and reboots. Sure?'}
+            yes="Reset"
+            disabled={!params.has('FORMAT_VERSION') || vehicle.armed.value || !vehicle.linkOk.value}
+            onConfirm={() => void resetDefaults()}
+          />
         </div>
       </div>
       {note && <div class="alert info"><span>{note}</span></div>}

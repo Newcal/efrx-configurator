@@ -5,6 +5,10 @@ import { MAV_CMD } from '../../mavlink/enums';
 import { WebSerialTransport, webSerialSupported } from '../../link/transport';
 import type { Transport } from '../../link/transport';
 import { boardLabel, boardNames, firmwareUrl, parseApj } from '../../firmware/apj';
+import { BOARDS } from '../../firmware/boards.gen';
+
+/** Every flight controller build name, for picking a board whose id this version does not know yet. */
+const ALL_BOARDS = [...new Set(Object.values(BOARDS).flat())].filter(n => !/periph|SimOnHardWare|-bl$|CAN|GPS|Node/i.test(n)).sort((a, b) => a.localeCompare(b));
 import type { Apj, FwRelease, FwVehicle } from '../../firmware/apj';
 import { Bootloader, BootloaderError, checkBoard, flashFirmware } from '../../firmware/bootloader';
 import type { BoardInfo, FlashProgress } from '../../firmware/bootloader';
@@ -353,9 +357,12 @@ function Source() {
               {names.map(n => <option value={n}>{n}</option>)}
             </select>
           ) : (
-            <input id="fw-board" type="text" readOnly={names.length === 1} value={board}
-              placeholder={connected ? '' : 'Detected when the bootloader connects'}
-              onInput={e => { selBoard.value = (e.target as HTMLInputElement).value.trim(); }} />
+            <>
+              <input id="fw-board" type="text" readOnly={names.length === 1} value={board} list={names.length ? undefined : 'fw-board-list'}
+                placeholder={id && !names.length ? 'Unknown board id: type or pick the board name' : connected ? '' : 'Detected when the bootloader connects'}
+                onInput={e => { selBoard.value = (e.target as HTMLInputElement).value.trim(); firmware.value = null; }} />
+              {!names.length && <datalist id="fw-board-list">{ALL_BOARDS.map(n => <option value={n} />)}</datalist>}
+            </>
           )}
           <span class="name">{id ? `${connected ? 'detected' : 'last seen'}: board id ${id}` : 'detected automatically'}</span>
         </label>

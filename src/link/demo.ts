@@ -267,6 +267,11 @@ export class DemoTransport implements Transport {
         this.ack(cmd, 0);
         this.text(6, 'Rebooting (simulated)');
         if (Math.round(f.param1) === 1) this.silentUntil = Date.now() + 4000;
+        // Like ArduPilot: FORMAT_VERSION 0 wipes every parameter to its default at boot
+        if (this.params.get('FORMAT_VERSION')?.value === 0) {
+          DEMO_PARAMS.forEach(([name, value, type], index) => this.params.set(name, { value, type, index }));
+          setTimeout(() => this.text(6, 'Parameters reset to defaults (simulated)'), 4200);
+        }
         break;
       case MAV_CMD.RUN_PREARM_CHECKS:
         this.ack(cmd, 0);

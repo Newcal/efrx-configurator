@@ -9,7 +9,7 @@ root = sys.argv[1]
 hw = os.path.join(root, 'libraries/AP_HAL_ChibiOS/hwdef')
 types = {}
 for line in open(os.path.join(root, 'Tools/AP_Bootloader/board_types.txt')):
-    m = re.match(r'^\s*([A-Z0-9_]+)\s+(\d+)', line)
+    m = re.match(r'^\s*([A-Za-z0-9_]+)\s+(\d+)', line)
     if m:
         types[m.group(1)] = int(m.group(2))
 

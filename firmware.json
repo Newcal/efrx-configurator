@@ -1,6 +1,6 @@
 {
   "_comment": "Boards and builds mirrored from firmware.ardupilot.org into the Pages site (dist/fw) on every deploy and weekly, because the browser cannot download from firmware.ardupilot.org directly. Board names are the folder names on firmware.ardupilot.org.",
-  "boards": ["CubeOrangePlus", "CubeOrange", "CubeBlack", "Pixhawk6X", "Pixhawk6C", "MatekH743", "MatekF405-Wing", "SpeedyBeeF405WING"],
+  "boards": ["CubeOrangePlus", "CubeOrange", "CubeBlack", "Pixhawk6X", "Pixhawk6C", "MatekH743", "MatekF405-Wing", "SpeedyBeeF405WING", "CoreWingF405WingV2"],
   "builds": [
     { "vehicle": "Copter", "releases": ["stable", "beta"] },
     { "vehicle": "Plane", "releases": ["stable"] }
