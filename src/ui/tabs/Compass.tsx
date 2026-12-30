@@ -31,6 +31,20 @@ export function describeDevId(id: number): { name: string; bus: string } {
   return { name: busType === 3 ? 'DroneCAN compass' : MAG_DEVTYPE[devtype] ?? `Type 0x${devtype.toString(16)}`, bus };
 }
 
+
+/** Why ArduPilot refused DO_START_MAG_CAL: the usual causes, checked from the parameters and the FC's messages. */
+function magCalHint(since: number): string {
+  const sfx = ['', '2', '3'];
+  const detected = sfx.filter(x => (vehicle.param(`COMPASS_DEV_ID${x}`) ?? 0) !== 0);
+  const used = detected.filter(x => (vehicle.param(x ? `COMPASS_USE${x}` : 'COMPASS_USE') ?? 1) !== 0);
+  const said = vehicle.statusTexts.value.find(t => t.time >= since - 1000 && /mag|compass|cal/i.test(t.text));
+  if (vehicle.param('COMPASS_ENABLE') === 0) return 'Compasses are disabled: set COMPASS_ENABLE to 1, save and reboot.';
+  if (!detected.length) return 'No compass detected. Many flight controllers (for example the CoreWing F405 Wing V2) have no compass on the board: connect an external compass, usually in the GPS module, to the I2C (SDA/SCL) pads, then reboot.';
+  if (!used.length) return 'No compass is set to Use: tick Use for at least one compass below, save, then start again.';
+  if (said) return `The flight controller says: ${said.text}`;
+  return 'Check the compass shows in the table below and is healthy on the Setup tab (MAG), then try again after a reboot.';
+}
+
 const suffix = (slot: number) => (slot === 1 ? '' : String(slot));
 
 function CompassTable() {
@@ -87,7 +101,7 @@ function OnboardCal() {
         <h2>Onboard calibration</h2>
         {s.active
           ? <button class="btn small" type="button" onClick={() => void vehicle.cancelMagCal()}>Cancel</button>
-          : <button class="btn small primary" type="button" disabled={vehicle.armed.value} onClick={async () => { setMsg(''); const r = await vehicle.startMagCal(); if (r !== 0) setMsg(`Could not start: ${Vehicle.resultText(r)}`); }}>Start</button>}
+          : <button class="btn small primary" type="button" disabled={vehicle.armed.value} onClick={async () => { setMsg(''); const t0 = Date.now(); const r = await vehicle.startMagCal(); if (r !== 0) setMsg(`Could not start: ${Vehicle.resultText(r)}. ${magCalHint(t0)}`); }}>Start</button>}
       </div>
       <p>Rotate the vehicle slowly through every orientation until each bar fills. Results save automatically.</p>
       {ids.map(id => (
