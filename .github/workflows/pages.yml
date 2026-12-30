@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Keep the previous build's assets (open apps and cached pages still load them)
+        run: python3 tools/keep_previous_assets.py https://newcal.github.io/efrx-configurator dist
       - name: Mirror ArduPilot firmware listed in firmware.json
         run: python3 tools/mirror_firmware.py firmware.json dist/fw
       - uses: actions/upload-pages-artifact@v3
