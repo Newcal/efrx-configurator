@@ -207,6 +207,28 @@ async function connectAndFlash(make: () => Promise<Transport>): Promise<void> {
     phase.value = 'error';
     return;
   }
+  // ArduPilot uses the same USB ids for the firmware and the bootloader, so the picked port is often the running
+  // firmware. No bootloader reply: talk MAVLink on it and reboot it into the bootloader, like Mission Planner.
+  if (link instanceof WebSerialTransport && !(await new Bootloader(link).alive(800))) {
+    const port = link.port;
+    try { await link.close(); } catch { /* ignore */ }
+    addLog('No bootloader on this port: trying it as running ArduPilot');
+    phase.value = 'finding';
+    try {
+      await vehicle.connect(new WebSerialTransport(port, 115200));
+      for (let i = 0; i < 25 && !vehicle.linkOk.value; i++) await sleep(200);
+    } catch { /* not MAVLink either */ }
+    if (vehicle.linkOk.value) {
+      for (let i = 0; i < 15 && !vehicle.version.value; i++) await sleep(200);
+      await rebootToBootloader();
+      return;
+    }
+    await vehicle.disconnect();
+    flashError.value = 'This port answers neither as a bootloader nor as ArduPilot. Unplug the board, plug it back in without holding any button, then press Connect at the top and pick its usbmodem (Mac) or COM (Windows) port, and Flash from here.';
+    addLog(`Failed: ${flashError.value}`);
+    phase.value = 'error';
+    return;
+  }
   if (link instanceof WebSerialTransport) {
     const i = link.port.getInfo();
     writeMemo({ bl: { vid: i.usbVendorId, pid: i.usbProductId } });

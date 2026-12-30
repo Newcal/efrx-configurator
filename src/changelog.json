@@ -8,7 +8,8 @@
       "Board orientation (AHRS_ORIENTATION) on the Setup tab, with a live roll, pitch and heading check",
       "Reset to defaults on the Parameters tab: saves a backup file first, then wipes every parameter and reboots",
       "Board detection knows about 100 more flight controllers, including the CoreWing F405 Wing V2 (board id 7130), with firmware download for it",
-      "An unknown board can be picked from the full ArduPilot board list"
+      "An unknown board can be picked from the full ArduPilot board list",
+      "Flashing works when you pick the board's port directly: if ArduPilot is running on it, EFRX reboots it into the bootloader by itself"
     ]
   },
   {
